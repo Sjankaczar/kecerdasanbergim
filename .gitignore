@@ -67,3 +67,8 @@ GameCerdas_Praktikum03_Steering/Assets/TextMesh Pro/
 
 # Arsip sumber asset yang isinya sudah diekstrak
 *.zip
+*.zip.meta
+
+# Modul dan Skrip praktikum
+*[Mm]odul*
+*[Ss]krip*
