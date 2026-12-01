@@ -471,6 +471,12 @@ MonoBehaviour:
   fencePrefab: {fileID: 3905411095652589228, guid: b46d6761a1249384ea3a9db43f1bceda, type: 3}
   playerPrefab: {fileID: 3788305628623531663, guid: 0ac5b34b50be8e640b44ea8abd80ed09, type: 3}
   navMeshSurface: {fileID: 0}
+  forestEnemyPackCount: 3
+  enemiesPerPack: 4
+  forestPackSeparation: 18
+  forestPackRoamRadius: 9
+  enemyPerceptionRange: 6
+  enemyPerceptionAngle: 80
   currentSeed: 0
   totalVillages: 0
   totalOutposts: 0
