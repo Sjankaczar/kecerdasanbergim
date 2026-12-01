@@ -1,0 +1,137 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MonsterConqueror.PCG
+{
+    /// <summary>
+    /// Melakukan instansiasi objek-objek fisik ke scene:
+    /// 1. Bangunan-bangunan desa
+    /// 2. Bangunan posko penjagaan + pagar pelindung posko
+    /// 3. Pagar keliling batas dunia (World Boundary Fence)
+    /// </summary>
+    public static class WorldBuilder
+    {
+        public static void BuildWorldObjects(
+            WorldFeatures features,
+            float[,] heightmap,
+            WorldConfig config,
+            GameObject buildingPrefab,
+            GameObject fencePrefab,
+            Transform parent)
+        {
+            float tileSize = config.tileSize;
+            int width = heightmap.GetLength(0);
+            int height = heightmap.GetLength(1);
+
+            // ==========================================
+            // 1. INSTANSIASI BANGUNAN DESA
+            // ==========================================
+            if (buildingPrefab != null)
+            {
+                GameObject villagesRoot = new GameObject("Villages");
+                villagesRoot.transform.SetParent(parent, false);
+
+                for (int i = 0; i < features.villages.Count; i++)
+                {
+                    VillageData v = features.villages[i];
+                    GameObject vGroup = new GameObject($"Village_Area_{v.areaId + 1}");
+                    vGroup.transform.SetParent(villagesRoot.transform, false);
+
+                    for (int b = 0; b < v.buildingPositions.Count; b++)
+                    {
+                        Vector2Int bp = v.buildingPositions[b];
+                        float y = heightmap[bp.x, bp.y];
+                        Vector3 worldPos = new Vector3(bp.x * tileSize, y, bp.y * tileSize);
+
+                        // Rotasi sedikit bervariasi agar desa terlihat alami
+                        float angle = (b * 90f) % 360f;
+                        Quaternion rot = Quaternion.Euler(0, angle, 0);
+
+                        GameObject buildingObj = Object.Instantiate(buildingPrefab, worldPos, rot, vGroup.transform);
+                        buildingObj.name = $"Building_{b + 1}";
+                    }
+                }
+            }
+
+            // ==========================================
+            // 2. INSTANSIASI POSKO PENJAGAAN & PAGAR
+            // ==========================================
+            if (buildingPrefab != null || fencePrefab != null)
+            {
+                GameObject outpostsRoot = new GameObject("Outposts");
+                outpostsRoot.transform.SetParent(parent, false);
+
+                for (int i = 0; i < features.outposts.Count; i++)
+                {
+                    OutpostData op = features.outposts[i];
+                    GameObject opGroup = new GameObject($"Outpost_Area_{op.areaId + 1}_{i + 1}");
+                    opGroup.transform.SetParent(outpostsRoot.transform, false);
+
+                    Vector2Int pos = op.position;
+                    float y = heightmap[pos.x, pos.y];
+                    Vector3 worldPos = new Vector3(pos.x * tileSize, y, pos.y * tileSize);
+
+                    // 1 Bangunan posko
+                    if (buildingPrefab != null)
+                    {
+                        GameObject postBuilding = Object.Instantiate(buildingPrefab, worldPos, Quaternion.identity, opGroup.transform);
+                        postBuilding.name = "Outpost_Main_Building";
+                    }
+
+                    // Tembok pagar di sekeliling posko
+                    if (fencePrefab != null)
+                    {
+                        for (int f = 0; f < op.fencePositions.Count; f++)
+                        {
+                            Vector3 gridOffset = op.fencePositions[f];
+                            float fx = gridOffset.x * tileSize;
+                            float fz = gridOffset.z * tileSize;
+                            float fy = HeightmapGenerator.GetInterpolatedHeight(heightmap, gridOffset.x, gridOffset.z);
+
+                            Vector3 fenceWorldPos = new Vector3(fx, fy, fz);
+                            Quaternion fenceRot = op.fenceRotations[f];
+
+                            GameObject fenceObj = Object.Instantiate(fencePrefab, fenceWorldPos, fenceRot, opGroup.transform);
+                            fenceObj.name = $"Outpost_Fence_{f + 1}";
+                        }
+                    }
+                }
+            }
+
+            // ==========================================
+            // 3. PAGAR KELILING BATAS DUNIA (BORDER FENCE)
+            // ==========================================
+            if (config.spawnBoundaryFence && fencePrefab != null)
+            {
+                GameObject boundaryRoot = new GameObject("World_Boundary_Fences");
+                boundaryRoot.transform.SetParent(parent, false);
+
+                float step = 2f; // Jarak antar segmen pagar (sesuai panjang pagar)
+
+                // Batas Selatan (Z = 1) & Utara (Z = height - 2)
+                for (float x = 1; x < width - 1; x += step)
+                {
+                    // Selatan
+                    float ySouth = HeightmapGenerator.GetInterpolatedHeight(heightmap, x, 1f);
+                    Object.Instantiate(fencePrefab, new Vector3(x * tileSize, ySouth, 1f * tileSize), Quaternion.identity, boundaryRoot.transform);
+
+                    // Utara
+                    float yNorth = HeightmapGenerator.GetInterpolatedHeight(heightmap, x, height - 2f);
+                    Object.Instantiate(fencePrefab, new Vector3(x * tileSize, yNorth, (height - 2f) * tileSize), Quaternion.identity, boundaryRoot.transform);
+                }
+
+                // Batas Barat (X = 1) & Timur (X = width - 2)
+                for (float z = 1; z < height - 1; z += step)
+                {
+                    // Barat
+                    float yWest = HeightmapGenerator.GetInterpolatedHeight(heightmap, 1f, z);
+                    Object.Instantiate(fencePrefab, new Vector3(1f * tileSize, yWest, z * tileSize), Quaternion.Euler(0, 90, 0), boundaryRoot.transform);
+
+                    // Timur
+                    float yEast = HeightmapGenerator.GetInterpolatedHeight(heightmap, width - 2f, z);
+                    Object.Instantiate(fencePrefab, new Vector3((width - 2f) * tileSize, yEast, z * tileSize), Quaternion.Euler(0, 90, 0), boundaryRoot.transform);
+                }
+            }
+        }
+    }
+}

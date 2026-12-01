@@ -1,0 +1,317 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using Unity.AI.Navigation;
+using MonsterConqueror.AI;
+using MonsterConqueror.UI;
+
+namespace MonsterConqueror.PCG
+{
+    /// <summary>
+    /// Controller utama Procedural Content Generation (PCG) untuk dunia Monster Conqueror.
+    /// Mengorkestrasi pembuatan medan miring kontinu, partisi 3 area saling terhubung,
+    /// penempatan desa, hutan dengan morphological closing, posko penjagaan, dan jaringan jalan A*.
+    /// </summary>
+    public class WorldGenerator : MonoBehaviour
+    {
+        [Header("Configuration")]
+        [SerializeField] private WorldConfig config;
+
+        [Header("Surface Colors / Materials (Optional Override)")]
+        [Tooltip("Material opsional untuk mengambil warna Area 1 (jika kosong, menggunakan warna di config)")]
+        [SerializeField] private Material matArea1;
+
+        [Tooltip("Material opsional untuk mengambil warna Area 2")]
+        [SerializeField] private Material matArea2;
+
+        [Tooltip("Material opsional untuk mengambil warna Area 3")]
+        [SerializeField] private Material matArea3;
+
+        [Tooltip("Material opsional untuk mengambil warna Hutan")]
+        [SerializeField] private Material matForest;
+
+        [Tooltip("Material opsional untuk mengambil warna Jalan")]
+        [SerializeField] private Material matPath;
+
+        [Header("Object Prefabs")]
+        [Tooltip("Prefab kubus bangunan (untuk rumah desa & posko)")]
+        [SerializeField] private GameObject buildingPrefab;
+
+        [Tooltip("Prefab tembok pagar")]
+        [SerializeField] private GameObject fencePrefab;
+
+        [Tooltip("Prefab Player yang digunakan bila belum ada GameObject Player di Scene")]
+        [SerializeField] private GameObject playerPrefab;
+
+        [Header("Navigation (Optional)")]
+        [SerializeField] private NavMeshSurface navMeshSurface;
+
+        [Header("Forest Enemies")]
+        [SerializeField, Min(0)] private int forestEnemyPackCount = 3;
+        [SerializeField, Min(1)] private int enemiesPerPack = 4;
+        [SerializeField, Min(1f)] private float forestPackSeparation = 18f;
+        [SerializeField, Min(1f)] private float forestPackRoamRadius = 9f;
+        [SerializeField, Min(1f)] private float enemyPerceptionRange = 6f;
+        [SerializeField, Range(1f, 360f)] private float enemyPerceptionAngle = 80f;
+
+        [Header("Runtime Info")]
+        [SerializeField] private int currentSeed;
+        [SerializeField] private int totalVillages;
+        [SerializeField] private int totalOutposts;
+
+        private Transform levelRoot;
+        private Coroutine generationRoutine;
+        private SeedDisplayUI seedDisplay;
+
+        private void Awake()
+        {
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<WorldConfig>();
+                config.name = "Default_Runtime_WorldConfig";
+            }
+        }
+
+        private void Start()
+        {
+            EnsurePlayerCameraFollow();
+            GenerateWorld();
+        }
+
+        private static void EnsurePlayerCameraFollow()
+        {
+            Camera camera = Camera.main;
+            if (camera == null)
+                camera = FindAnyObjectByType<Camera>();
+            if (camera == null)
+                return;
+
+            PlayerCameraFollow cameraFollow = camera.GetComponent<PlayerCameraFollow>();
+            if (cameraFollow == null)
+                cameraFollow = camera.gameObject.AddComponent<PlayerCameraFollow>();
+
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            if (player == null)
+                player = GameObject.Find("Player");
+            if (player != null)
+                cameraFollow.SetTarget(player.transform);
+        }
+
+        private void Update()
+        {
+            // Tekan tombol R untuk mengacak ulang dunia dengan seed baru
+            if (WasRegeneratePressed())
+            {
+                if (config != null)
+                {
+                    config.seed++;
+                }
+                GenerateWorld();
+            }
+        }
+
+        /// <summary>
+        /// Mendeteksi tombol R pada kedua sistem input Unity.
+        /// Proyek ini menggunakan Input System baru (activeInputHandler = 1),
+        /// di mana API lama UnityEngine.Input tidak aktif.
+        /// </summary>
+        private static bool WasRegeneratePressed()
+        {
+#if ENABLE_INPUT_SYSTEM
+            UnityEngine.InputSystem.Keyboard keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
+            {
+                return true;
+            }
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKeyDown(KeyCode.R);
+#else
+            return false;
+#endif
+        }
+
+        [ContextMenu("Generate World")]
+        public void GenerateWorld()
+        {
+            if (generationRoutine != null)
+            {
+                StopCoroutine(generationRoutine);
+                generationRoutine = null;
+            }
+
+            if (config == null)
+            {
+                config = ScriptableObject.CreateInstance<WorldConfig>();
+            }
+
+            ClearWorld();
+
+            // 1. Inisialisasi Seed
+            if (config.randomSeed)
+            {
+                config.seed = System.DateTime.Now.GetHashCode();
+            }
+            currentSeed = config.seed;
+            Random.InitState(currentSeed);
+            System.Random prng = new System.Random(currentSeed);
+
+            UpdateSeedDisplay();
+
+            // 2. Siapkan root container
+            GameObject rootObj = new GameObject("LevelRoot");
+            rootObj.transform.SetParent(transform, false);
+            levelRoot = rootObj.transform;
+
+            int width = config.mapWidth;
+            int height = config.mapHeight;
+
+            // 3. Generate Heightmap (Perlin Noise)
+            float[,] heightmap = HeightmapGenerator.Generate(width, height, config, prng);
+
+            // 4. Partisi 3 Area Saling Terhubung (Voronoi + Domain Warping)
+            AreaPartitioner.PartitionResult partition = AreaPartitioner.Partition(width, height, config, prng);
+
+            // 5. Penempatan Fitur (Desa, Hutan dengan Morphological Closing, Posko Proporsional)
+            WorldFeatures features = ZonePlacer.PlaceFeatures(
+                partition.areaMap,
+                partition.areaSizes,
+                heightmap,
+                partition.seeds,
+                config,
+                prng
+            );
+
+            // 6. Bangun Jaringan Jalan A* (Sirkuit Segitiga Antardesa + Cabang Posko + Chaikin Smoothing)
+            PathBuilder.BuildPaths(features, heightmap, config);
+
+            // 7. Ratakan Heightmap di sekitar desa, posko, dan sepanjang jalan (Jalan tidak miring ke samping)
+            HeightmapGenerator.FlattenVillages(heightmap, features.villages, config);
+            HeightmapGenerator.FlattenOutposts(heightmap, features.outposts, config);
+            HeightmapGenerator.GradeRoadsAndPaths(heightmap, features.roadPolylines, config);
+
+            // 8. Tentukan Warna Permukaan (Ambil dari Material jika ada, atau gunakan warna di config)
+            Color cArea1 = matArea1 != null ? matArea1.color : config.area1Color;
+            Color cArea2 = matArea2 != null ? matArea2.color : config.area2Color;
+            Color cArea3 = matArea3 != null ? matArea3.color : config.area3Color;
+            Color cForest = matForest != null ? matForest.color : config.forestColor;
+            Color cPath = matPath != null ? matPath.color : config.pathColor;
+
+            // 9. Buat Procedural Continuous 3D Mesh + High-Res Anti-Aliased Surface Texture
+            // Mengeliminasi 100% pola tangga / kotak-kotak pada sumbu X dan Z!
+            TerrainMeshGenerator.CreateTerrainObject(
+                heightmap,
+                partition,
+                features,
+                config,
+                cArea1,
+                cArea2,
+                cArea3,
+                cForest,
+                cPath,
+                levelRoot
+            );
+
+            // 10. Instansiasi Objek Fisik (Bangunan Desa, Posko, Pagar)
+            WorldBuilder.BuildWorldObjects(
+                features,
+                heightmap,
+                config,
+                buildingPrefab,
+                fencePrefab,
+                levelRoot
+            );
+
+            totalVillages = features.villages.Count;
+            totalOutposts = features.outposts.Count;
+
+            Debug.Log($"[WorldGenerator] Sukses men-generate dunia mulus! Seed: {currentSeed} | Desa: {totalVillages} | Posko: {totalOutposts} | Garis Jalan: {features.roadPolylines.Count} | Sel Hutan (Closed): {features.forestCells.Count}");
+
+            // 11. Bake NavMesh jika ada komponen NavMeshSurface
+            if (navMeshSurface == null)
+            {
+                navMeshSurface = FindAnyObjectByType<NavMeshSurface>();
+            }
+
+            // This scene has no authored NavMeshSurface; create one for generated terrain.
+            if (navMeshSurface == null)
+            {
+                navMeshSurface = gameObject.AddComponent<NavMeshSurface>();
+                navMeshSurface.collectObjects = CollectObjects.All;
+                // NavMeshSurface defaults to RenderMeshes, which matches our generated terrain mesh.
+            }
+
+            if (navMeshSurface != null)
+            {
+                List<Vector3> forestSpawnPoints = new List<Vector3>();
+                foreach (Vector2Int cell in features.forestCells)
+                {
+                    float y = HeightmapGenerator.GetInterpolatedHeight(heightmap, cell.x, cell.y);
+                    forestSpawnPoints.Add(new Vector3(cell.x * config.tileSize, y, cell.y * config.tileSize));
+                }
+                generationRoutine = StartCoroutine(BakeNavMeshRoutine(forestSpawnPoints));
+            }
+        }
+
+        private void UpdateSeedDisplay()
+        {
+            if (seedDisplay == null)
+            {
+                seedDisplay = FindAnyObjectByType<SeedDisplayUI>();
+                if (seedDisplay == null)
+                {
+                    seedDisplay = SeedDisplayUI.CreateInstance();
+                }
+            }
+
+            seedDisplay.SetSeed(currentSeed);
+        }
+
+        public void ClearWorld()
+        {
+            if (levelRoot != null)
+            {
+                if (Application.isPlaying)
+                {
+                    Destroy(levelRoot.gameObject);
+                }
+                else
+                {
+                    DestroyImmediate(levelRoot.gameObject);
+                }
+                levelRoot = null;
+            }
+
+            Transform oldRoot = transform.Find("LevelRoot");
+            if (oldRoot != null)
+            {
+                if (Application.isPlaying) Destroy(oldRoot.gameObject);
+                else DestroyImmediate(oldRoot.gameObject);
+            }
+        }
+
+        private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints)
+        {
+            yield return null;
+
+            if (navMeshSurface != null)
+            {
+                navMeshSurface.BuildNavMesh();
+                Debug.Log("[WorldGenerator] Runtime NavMesh berhasil di-bake!");
+                ForestEnemySpawner.Spawn(
+                    forestSpawnPoints,
+                    forestEnemyPackCount,
+                    enemiesPerPack,
+                    forestPackSeparation,
+                    forestPackRoamRadius,
+                    enemyPerceptionRange,
+                    enemyPerceptionAngle,
+                    config != null ? config.tileSize : 1f,
+                    playerPrefab,
+                    levelRoot
+                );
+            }
+            generationRoutine = null;
+        }
+    }
+}
