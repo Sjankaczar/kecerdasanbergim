@@ -59,6 +59,16 @@ Pilih `FungiBiomeConfig.asset` di Unity Inspector:
    mouse untuk memutar kamera.
 5. Tekan **R** untuk regenerasi dengan seed berikutnya.
 
+## EXP HUD
+
+Setelah player dibuat atau ditemukan oleh `ForestEnemySpawner`, HUD EXP muncul di bawah tengah
+layar. Bar menampilkan level dan XP saat ini terhadap ambang level berikutnya. Komponen
+`PlayerExperience` mulai pada Level 1 dengan ambang 100 XP; ambang naik 50 XP tiap level.
+Sistem combat/quest dapat memberi XP melalui `PlayerExperience.AddExperience(amount)`.
+Project belum memiliki event musuh kalah, jadi XP belum bertambah otomatis dari musuh.
+
+![EXP HUD in Play Mode](ExperienceBar_Runtime.png)
+
 Jika asset perlu dibuat ulang pada clone project yang masih memiliki factory tetapi belum memiliki
 asset fungi, jalankan menu **Monster Conqueror > Fungi > Generate Fungal Wildlands Assets**.
 

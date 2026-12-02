@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using MonsterConqueror.UI;
 
 namespace MonsterConqueror.AI
 {
@@ -302,6 +303,11 @@ namespace MonsterConqueror.AI
 
             if (player.GetComponent<SimplePlayerController>() == null)
                 player.AddComponent<SimplePlayerController>();
+
+            PlayerExperience experience = player.GetComponent<PlayerExperience>();
+            if (experience == null)
+                experience = player.AddComponent<PlayerExperience>();
+            ExperienceBarUI.EnsureInstance(experience);
         }
 
         private static Material GetEnemyMaterial()
