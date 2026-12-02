@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1376b40e7612cdf4a8d66ae3fdfad8eb, type: 3}
+  m_Name: FungiBiomeConfig
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterConqueror.PCG.FungiBiomeConfig
+  enabled: 1
+  territoryAreaId: 2
+  terrainColor: {r: 0.20784314, g: 0.1764706, b: 0.27450982, a: 1}
+  forestFloorColor: {r: 0.26666668, g: 0.31764707, b: 0.25882354, a: 1}
+  giantMushrooms:
+  - {fileID: 6354841331769725998, guid: 08e3d08ae3cfd8342a9eeb9f64454f15, type: 3}
+  - {fileID: 3104429521817007634, guid: 12b46a9da8557da4b96a25829ed62a92, type: 3}
+  - {fileID: 3643813208838671563, guid: 26be178db76dad7418823221b6c48a67, type: 3}
+  - {fileID: 837951300147425080, guid: 3594fcffc2d497d42829d0acf0bc53a8, type: 3}
+  mushroomClusters:
+  - {fileID: 4200870969388027429, guid: b68ad21a66529d84abc3ab564142baeb, type: 3}
+  - {fileID: 4413937940426420412, guid: 141bedc4954a226438910caa0546bac4, type: 3}
+  - {fileID: 6323492932550297821, guid: 37970892e579d7b409ee32ad732288ea, type: 3}
+  rocks:
+  - {fileID: 3304128548507472609, guid: 8606546bbd275b844b1afc1eb501b69d, type: 3}
+  - {fileID: 8179438283001793768, guid: cfe474ec2e410864bb8730af7a5bc1c6, type: 3}
+  - {fileID: 1075959998492300042, guid: 759e492974f52184c9c8cbcd838b8280, type: 3}
+  plants:
+  - {fileID: 6640919945115039673, guid: 3bf90cde7a2a6234b86dfb1ade20637e, type: 3}
+  - {fileID: 8336298788940360231, guid: c27f3c0cef5824f4ba5ce91baf14653b, type: 3}
+  - {fileID: 5333156236516670542, guid: a48425417751b104695d86cd09ce10bc, type: 3}
+  villageHuts:
+  - {fileID: 6352782019624157759, guid: a13896175ba24244db99f37a7bb2dc71, type: 3}
+  - {fileID: 5415768481389203462, guid: 75e649ab5dd312a4db4dca3af7defb3f, type: 3}
+  chieftainHouse: {fileID: 3180606662469203744, guid: 0417408ab9cf0a24b925bf9f9451ba6f, type: 3}
+  outpostHuts:
+  - {fileID: 6352782019624157759, guid: a13896175ba24244db99f37a7bb2dc71, type: 3}
+  - {fileID: 5415768481389203462, guid: 75e649ab5dd312a4db4dca3af7defb3f, type: 3}
+  rootFences:
+  - {fileID: 5136879255739091889, guid: cb8088f67ddbfdf44b5660da23e05cee, type: 3}
+  gate: {fileID: 1801639453892624630, guid: 806aa8227dd0bfe459f9bac1635cadb8, type: 3}
+  watchtower: {fileID: 5389517219561876132, guid: ed7f1b54b7b9d4344b6377a2c4cedc9e, type: 3}
+  lanterns:
+  - {fileID: 3224993584306388513, guid: f7f43211ba9e57b4aaf791d89e1a7f59, type: 3}
+  props:
+  - {fileID: 7693619830268825681, guid: 0c86fd903abb36048876ee5cdac1e91f, type: 3}
+  - {fileID: 3360492890820980911, guid: 347142c49fe85254bb517da2630462c6, type: 3}
+  - {fileID: 6316677715541199032, guid: 8f4c1e791d29d08458096fe151571593, type: 3}
+  giantMushroomChance: 0.12
+  clusterChance: 0.24
+  rockChance: 0.055
+  plantChance: 0.18
+  largeObjectMinSpacing: 5
+  roadClearance: 2.2
+  settlementClearance: 9
+  scaleVariation: 0.12
+  maxSlope: 0.85

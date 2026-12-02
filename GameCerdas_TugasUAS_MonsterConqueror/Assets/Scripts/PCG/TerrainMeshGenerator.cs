@@ -23,6 +23,8 @@ namespace MonsterConqueror.PCG
             Color cArea3,
             Color cForest,
             Color cPath,
+            int fungiAreaId,
+            Color fungiForestColor,
             Transform parent)
         {
             int width = heightmap.GetLength(0);
@@ -139,7 +141,9 @@ namespace MonsterConqueror.PCG
                 cArea2,
                 cArea3,
                 cForest,
-                cPath
+                cPath,
+                fungiAreaId,
+                fungiForestColor
             );
 
             // Pasang shader URP Lit atau Standard

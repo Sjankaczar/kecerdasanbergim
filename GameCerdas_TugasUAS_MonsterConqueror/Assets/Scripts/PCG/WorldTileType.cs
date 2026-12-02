@@ -47,6 +47,7 @@ namespace MonsterConqueror.PCG
         public List<VillageData> villages = new List<VillageData>();
         public List<OutpostData> outposts = new List<OutpostData>();
         public HashSet<Vector2Int> forestCells = new HashSet<Vector2Int>();
+        public HashSet<Vector2Int> blockedForestSpawnCells = new HashSet<Vector2Int>();
         public HashSet<Vector2Int> pathCells = new HashSet<Vector2Int>();
 
         /// <summary>

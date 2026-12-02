@@ -43,6 +43,9 @@ namespace MonsterConqueror.PCG
         [Tooltip("Prefab Player yang digunakan bila belum ada GameObject Player di Scene")]
         [SerializeField] private GameObject playerPrefab;
 
+        [Header("Fungal Wildlands Biome")]
+        [SerializeField] private FungiBiomeConfig fungiBiome;
+
         [Header("Navigation (Optional)")]
         [SerializeField] private NavMeshSurface navMeshSurface;
 
@@ -65,6 +68,8 @@ namespace MonsterConqueror.PCG
 
         private void Awake()
         {
+            if (fungiBiome == null)
+                fungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
             if (config == null)
             {
                 config = ScriptableObject.CreateInstance<WorldConfig>();
@@ -197,6 +202,14 @@ namespace MonsterConqueror.PCG
             Color cForest = matForest != null ? matForest.color : config.forestColor;
             Color cPath = matPath != null ? matPath.color : config.pathColor;
 
+            if (fungiBiome != null && fungiBiome.enabled)
+            {
+                Color fungiTerrain = fungiBiome.terrainColor;
+                if (fungiBiome.territoryAreaId == 0) cArea1 = fungiTerrain;
+                else if (fungiBiome.territoryAreaId == 1) cArea2 = fungiTerrain;
+                else cArea3 = fungiTerrain;
+            }
+
             // 9. Buat Procedural Continuous 3D Mesh + High-Res Anti-Aliased Surface Texture
             // Mengeliminasi 100% pola tangga / kotak-kotak pada sumbu X dan Z!
             TerrainMeshGenerator.CreateTerrainObject(
@@ -209,6 +222,8 @@ namespace MonsterConqueror.PCG
                 cArea3,
                 cForest,
                 cPath,
+                fungiBiome != null && fungiBiome.enabled ? fungiBiome.territoryAreaId : -1,
+                fungiBiome != null ? fungiBiome.forestFloorColor : cForest,
                 levelRoot
             );
 
@@ -219,6 +234,17 @@ namespace MonsterConqueror.PCG
                 config,
                 buildingPrefab,
                 fencePrefab,
+                fungiBiome,
+                levelRoot
+            );
+
+            FungiBiomeBuilder.Build(
+                fungiBiome,
+                partition.areaMap,
+                features,
+                heightmap,
+                config,
+                currentSeed,
                 levelRoot
             );
 
@@ -246,6 +272,8 @@ namespace MonsterConqueror.PCG
                 List<Vector3> forestSpawnPoints = new List<Vector3>();
                 foreach (Vector2Int cell in features.forestCells)
                 {
+                    if (features.blockedForestSpawnCells.Contains(cell))
+                        continue;
                     float y = HeightmapGenerator.GetInterpolatedHeight(heightmap, cell.x, cell.y);
                     forestSpawnPoints.Add(new Vector3(cell.x * config.tileSize, y, cell.y * config.tileSize));
                 }

@@ -15,17 +15,37 @@ namespace MonsterConqueror.AI
         [SerializeField] private float gravity = -9.81f;
 
         private CharacterController controller;
+        private Transform viewTransform;
         private float verticalVelocity;
 
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            Camera viewCamera = Camera.main;
+            if (viewCamera == null)
+                viewCamera = FindAnyObjectByType<Camera>();
+            if (viewCamera != null)
+                viewTransform = viewCamera.transform;
         }
 
         private void Update()
         {
+            if (viewTransform == null)
+            {
+                Camera viewCamera = Camera.main;
+                if (viewCamera == null)
+                    viewCamera = FindAnyObjectByType<Camera>();
+                if (viewCamera != null)
+                    viewTransform = viewCamera.transform;
+            }
+
             Vector2 input = ReadMoveInput();
-            Vector3 movement = new Vector3(input.x, 0f, input.y);
+            Vector3 forward = viewTransform != null ? viewTransform.forward : Vector3.forward;
+            Vector3 right = viewTransform != null ? viewTransform.right : Vector3.right;
+            forward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+            right = Vector3.ProjectOnPlane(right, Vector3.up).normalized;
+
+            Vector3 movement = right * input.x + forward * input.y;
             movement = Vector3.ClampMagnitude(movement, 1f);
 
             if (controller.isGrounded && verticalVelocity < 0f)

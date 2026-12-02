@@ -17,6 +17,7 @@ namespace MonsterConqueror.PCG
             WorldConfig config,
             GameObject buildingPrefab,
             GameObject fencePrefab,
+            FungiBiomeConfig fungiBiome,
             Transform parent)
         {
             float tileSize = config.tileSize;
@@ -36,6 +37,10 @@ namespace MonsterConqueror.PCG
                     VillageData v = features.villages[i];
                     GameObject vGroup = new GameObject($"Village_Area_{v.areaId + 1}");
                     vGroup.transform.SetParent(villagesRoot.transform, false);
+
+                    // This territory is populated by the fungi-specific village builder.
+                    if (fungiBiome != null && fungiBiome.enabled && v.areaId == fungiBiome.territoryAreaId)
+                        continue;
 
                     for (int b = 0; b < v.buildingPositions.Count; b++)
                     {
@@ -66,6 +71,10 @@ namespace MonsterConqueror.PCG
                     OutpostData op = features.outposts[i];
                     GameObject opGroup = new GameObject($"Outpost_Area_{op.areaId + 1}_{i + 1}");
                     opGroup.transform.SetParent(outpostsRoot.transform, false);
+
+                    // The fungal builder replaces generic huts and fences for this area.
+                    if (fungiBiome != null && fungiBiome.enabled && op.areaId == fungiBiome.territoryAreaId)
+                        continue;
 
                     Vector2Int pos = op.position;
                     float y = heightmap[pos.x, pos.y];

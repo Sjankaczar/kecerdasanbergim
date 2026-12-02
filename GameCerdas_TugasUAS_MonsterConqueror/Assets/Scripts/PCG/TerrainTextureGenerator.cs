@@ -20,7 +20,9 @@ namespace MonsterConqueror.PCG
             Color cArea2,
             Color cArea3,
             Color cForest,
-            Color cPath)
+            Color cPath,
+            int fungiAreaId,
+            Color fungiForestColor)
         {
             int texWidth = config.textureResolution;
             int texHeight = config.textureResolution;
@@ -128,6 +130,8 @@ namespace MonsterConqueror.PCG
                     // A. Tentukan Area (0, 1, 2) dengan Domain Warping pada koordinat kontinu
                     int areaId = AreaPartitioner.GetAreaAt(gridCoord, partition.seeds, config, partition.warpOffsets);
                     Color baseCol = areaId == 0 ? cArea1 : (areaId == 1 ? cArea2 : cArea3);
+                    if (areaId == fungiAreaId)
+                        baseCol = Color.Lerp(baseCol, baseCol * fungiForestColor, 0.16f);
                     Color finalColor = baseCol;
 
                     // B. Evaluasi Hutan: True Anti-Aliasing (1.5 pixel edge, 100% Solid Green di dalam, Bebas Gradasi Lumpur)
@@ -147,7 +151,8 @@ namespace MonsterConqueror.PCG
                         if (sdfPixels <= 0.75f)
                         {
                             float forestAlpha = Mathf.SmoothStep(0.75f, -0.75f, sdfPixels);
-                            finalColor = Color.Lerp(finalColor, cForest, forestAlpha);
+                            Color forestSurface = areaId == fungiAreaId ? fungiForestColor : cForest;
+                            finalColor = Color.Lerp(finalColor, forestSurface, forestAlpha);
                         }
                     }
 
