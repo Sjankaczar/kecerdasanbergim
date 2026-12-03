@@ -20,7 +20,11 @@ namespace MonsterConqueror.AI
             float perceptionAngle,
             float tileSize,
             GameObject playerPrefab,
-            Transform parent)
+            Transform parent,
+            List<Vector3> loveBombCells = null,
+            GameObject smallMonster = null,
+            GameObject mediumMonster = null,
+            Collider ground = null)
         {
             if (forestCells == null || forestCells.Count == 0 || packCount <= 0 || enemiesPerPack <= 0)
             {
@@ -83,44 +87,47 @@ namespace MonsterConqueror.AI
                     if (!foundPosition)
                         continue;
 
-                    GameObject enemy = new GameObject($"ForestEnemy_{packIndex + 1}_{member + 1}");
-                    enemy.transform.SetParent(pack.transform, true);
-                    enemy.transform.position = hit.position;
-                    enemy.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-
-                    GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                    body.name = "VisualBody";
-                    body.transform.SetParent(enemy.transform, false);
-                    body.transform.localPosition = Vector3.up * CharacterVisualScale;
-                    body.transform.localScale = Vector3.one * CharacterVisualScale;
-                    Collider bodyCollider = body.GetComponent<Collider>();
-                    if (bodyCollider != null)
-                        Object.Destroy(bodyCollider);
-
-                    Renderer renderer = body.GetComponent<Renderer>();
-                    if (renderer != null)
-                    {
-                        Material enemyMaterial = GetEnemyMaterial();
-                        if (enemyMaterial != null)
-                            renderer.sharedMaterial = enemyMaterial;
-                    }
-
-                    NavMeshAgent agent = enemy.AddComponent<NavMeshAgent>();
-                    agent.radius = 0.2f;
-                    agent.height = 1f;
-                    agent.speed = 1.8f;
-                    agent.acceleration = 8f;
-                    agent.angularSpeed = 360f;
-                    agent.stoppingDistance = 0.25f;
-                    agent.autoBraking = true;
-
-                    EnemyPerception perception = enemy.AddComponent<EnemyPerception>();
-                    perception.Configure(perceptionRange, perceptionAngle);
+                    CreateEnemy($"ForestEnemy_{packIndex + 1}_{member + 1}", pack.transform, hit.position,
+                        center, roamRadius, perceptionRange, perceptionAngle);
                     memberPositions.Add(hit.position);
-
-                    ForestEnemyFSM fsm = enemy.AddComponent<ForestEnemyFSM>();
-                    fsm.Configure(center, roamRadius);
                     spawned++;
+                }
+            }
+
+            if (loveBombCells != null && (smallMonster != null || mediumMonster != null))
+            {
+                HashSet<Vector2Int> loveBombCellSet = new HashSet<Vector2Int>();
+                foreach (Vector3 cell in loveBombCells)
+                    loveBombCellSet.Add(ToCell(cell, tileSize));
+
+                Transform loveBombPack = new GameObject("Love_Bomb_Monsters").transform;
+                loveBombPack.SetParent(root.transform, false);
+                List<Vector3> occupied = new List<Vector3>();
+                foreach (NavMeshAgent agent in root.GetComponentsInChildren<NavMeshAgent>())
+                    occupied.Add(agent.transform.position);
+
+                if (TrySpawnLoveBombMonster(smallMonster, 0.9f, "Kaki", occupied))
+                    spawned++;
+                if (TrySpawnLoveBombMonster(mediumMonster, 1.4f, "Cylinder", occupied))
+                    spawned++;
+
+                bool TrySpawnLoveBombMonster(GameObject prefab, float height, string legName, List<Vector3> usedPositions)
+                {
+                    if (prefab == null)
+                        return false;
+
+                    foreach (Vector3 point in loveBombCells)
+                    {
+                        if (!TrySampleForestPosition(point, tileSize, loveBombCellSet, out NavMeshHit hit) ||
+                            usedPositions.Exists(position => HorizontalDistance(position, hit.position) < 1.5f))
+                            continue;
+
+                        CreateEnemy(prefab.name, loveBombPack, hit.position, hit.position, roamRadius,
+                            perceptionRange, perceptionAngle, prefab, height, legName, ground);
+                        usedPositions.Add(hit.position);
+                        return true;
+                    }
+                    return false;
                 }
             }
 
@@ -165,6 +172,64 @@ namespace MonsterConqueror.AI
             }
 
             Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan; Player ditempatkan dekat pack pertama jika tersedia.");
+        }
+
+        private static void CreateEnemy(string name, Transform parent, Vector3 position, Vector3 center,
+            float roamRadius, float perceptionRange, float perceptionAngle, GameObject prefab = null,
+            float height = 1f, string legName = null, Collider ground = null)
+        {
+            GameObject enemy = new GameObject(name);
+            enemy.transform.SetParent(parent, false);
+            enemy.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+
+            GameObject visual = null;
+            if (prefab == null)
+            {
+                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                body.name = "VisualBody";
+                body.transform.SetParent(enemy.transform, false);
+                body.transform.localPosition = Vector3.up * CharacterVisualScale;
+                body.transform.localScale = Vector3.one * CharacterVisualScale;
+                Object.Destroy(body.GetComponent<Collider>());
+                Material material = GetEnemyMaterial();
+                if (material != null)
+                    body.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            else
+            {
+                visual = Object.Instantiate(prefab, enemy.transform, false);
+                Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
+                if (renderers.Length > 0)
+                {
+                    Bounds bounds = renderers[0].bounds;
+                    foreach (Renderer renderer in renderers)
+                        bounds.Encapsulate(renderer.bounds);
+
+                    if (bounds.size.y > 0.001f)
+                    {
+                        float scale = height / bounds.size.y;
+                        Vector3 bottom = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                        visual.transform.localScale *= scale;
+                        visual.transform.position = position + (visual.transform.position - bottom) * scale;
+                    }
+                }
+            }
+
+            NavMeshAgent agent = enemy.AddComponent<NavMeshAgent>();
+            agent.radius = 0.2f;
+            agent.height = height;
+            agent.speed = 1.8f;
+            agent.acceleration = 8f;
+            agent.angularSpeed = 360f;
+            agent.stoppingDistance = 0.25f;
+            agent.autoBraking = true;
+            if (visual != null && legName != null)
+                enemy.AddComponent<LoveBombMonsterGait>().Configure(visual, legName, ground, agent);
+
+            EnemyPerception perception = enemy.AddComponent<EnemyPerception>();
+            perception.Configure(perceptionRange, perceptionAngle);
+            ForestEnemyFSM fsm = enemy.AddComponent<ForestEnemyFSM>();
+            fsm.Configure(center, roamRadius);
         }
 
         private static GameObject FindPlayer()

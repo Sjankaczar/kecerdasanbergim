@@ -46,6 +46,9 @@ namespace MonsterConqueror.PCG
         [Header("Fungal Wildlands Biome")]
         [SerializeField] private FungiBiomeConfig fungiBiome;
 
+        [Header("Love Bomb Biome")]
+        [SerializeField] private LoveBombBiomeConfig loveBombBiome;
+
         [Header("Navigation (Optional)")]
         [SerializeField] private NavMeshSurface navMeshSurface;
 
@@ -65,11 +68,14 @@ namespace MonsterConqueror.PCG
         private Transform levelRoot;
         private Coroutine generationRoutine;
         private SeedDisplayUI seedDisplay;
+        private WorldMapUI worldMap;
 
         private void Awake()
         {
             if (fungiBiome == null)
                 fungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
+            if (loveBombBiome == null)
+                loveBombBiome = Resources.Load<LoveBombBiomeConfig>("LoveBombBiomeConfig");
             if (config == null)
             {
                 config = ScriptableObject.CreateInstance<WorldConfig>();
@@ -210,9 +216,19 @@ namespace MonsterConqueror.PCG
                 else cArea3 = fungiTerrain;
             }
 
+            int loveBombAreaId = loveBombBiome != null ? loveBombBiome.territoryAreaId : -1;
+            bool placeLoveBombTrees = loveBombAreaId >= 0 &&
+                (fungiBiome == null || !fungiBiome.enabled || loveBombAreaId != fungiBiome.territoryAreaId);
+            if (placeLoveBombTrees)
+            {
+                if (loveBombAreaId == 0) cArea1 = loveBombBiome.terrainColor;
+                else if (loveBombAreaId == 1) cArea2 = loveBombBiome.terrainColor;
+                else if (loveBombAreaId == 2) cArea3 = loveBombBiome.terrainColor;
+            }
+
             // 9. Buat Procedural Continuous 3D Mesh + High-Res Anti-Aliased Surface Texture
             // Mengeliminasi 100% pola tangga / kotak-kotak pada sumbu X dan Z!
-            TerrainMeshGenerator.CreateTerrainObject(
+            GameObject terrain = TerrainMeshGenerator.CreateTerrainObject(
                 heightmap,
                 partition,
                 features,
@@ -224,8 +240,22 @@ namespace MonsterConqueror.PCG
                 cPath,
                 fungiBiome != null && fungiBiome.enabled ? fungiBiome.territoryAreaId : -1,
                 fungiBiome != null ? fungiBiome.forestFloorColor : cForest,
+                placeLoveBombTrees ? loveBombAreaId : -1,
+                loveBombBiome != null ? loveBombBiome.forestFloorColor : cForest,
                 levelRoot
             );
+
+            if (Application.isPlaying)
+            {
+                if (worldMap == null)
+                {
+                    GameObject map = new GameObject("WorldMap", typeof(RectTransform));
+                    map.transform.SetParent(transform, false);
+                    worldMap = map.AddComponent<WorldMapUI>();
+                }
+                worldMap.SetTerrain(terrain);
+                BindMapPlayer();
+            }
 
             // 10. Instansiasi Objek Fisik (Bangunan Desa, Posko, Pagar)
             WorldBuilder.BuildWorldObjects(
@@ -247,6 +277,11 @@ namespace MonsterConqueror.PCG
                 currentSeed,
                 levelRoot
             );
+
+            if (placeLoveBombTrees)
+            {
+                loveBombBiome.PlaceTrees(partition.areaMap, features, heightmap, config, currentSeed, levelRoot);
+            }
 
             totalVillages = features.villages.Count;
             totalOutposts = features.outposts.Count;
@@ -270,14 +305,19 @@ namespace MonsterConqueror.PCG
             if (navMeshSurface != null)
             {
                 List<Vector3> forestSpawnPoints = new List<Vector3>();
+                List<Vector3> loveBombSpawnPoints = new List<Vector3>();
                 foreach (Vector2Int cell in features.forestCells)
                 {
                     if (features.blockedForestSpawnCells.Contains(cell))
                         continue;
                     float y = HeightmapGenerator.GetInterpolatedHeight(heightmap, cell.x, cell.y);
-                    forestSpawnPoints.Add(new Vector3(cell.x * config.tileSize, y, cell.y * config.tileSize));
+                    Vector3 point = new Vector3(cell.x * config.tileSize, y, cell.y * config.tileSize);
+                    forestSpawnPoints.Add(point);
+                    if (loveBombBiome != null && partition.areaMap[cell.x, cell.y] == loveBombBiome.territoryAreaId)
+                        loveBombSpawnPoints.Add(point);
                 }
-                generationRoutine = StartCoroutine(BakeNavMeshRoutine(forestSpawnPoints));
+                generationRoutine = StartCoroutine(BakeNavMeshRoutine(forestSpawnPoints, loveBombSpawnPoints,
+                    terrain.GetComponent<Collider>()));
             }
         }
 
@@ -318,7 +358,8 @@ namespace MonsterConqueror.PCG
             }
         }
 
-        private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints)
+        private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints, List<Vector3> loveBombSpawnPoints,
+            Collider ground)
         {
             yield return null;
 
@@ -336,10 +377,24 @@ namespace MonsterConqueror.PCG
                     enemyPerceptionAngle,
                     config != null ? config.tileSize : 1f,
                     playerPrefab,
-                    levelRoot
+                    levelRoot,
+                    loveBombSpawnPoints,
+                    loveBombBiome != null ? loveBombBiome.smallMonster : null,
+                    loveBombBiome != null ? loveBombBiome.mediumMonster : null,
+                    ground
                 );
+                BindMapPlayer();
             }
             generationRoutine = null;
+        }
+
+        private void BindMapPlayer()
+        {
+            if (worldMap == null)
+                return;
+
+            GameObject player = GameObject.FindGameObjectWithTag("Player");
+            worldMap.SetPlayer(player != null ? player.transform : null);
         }
     }
 }

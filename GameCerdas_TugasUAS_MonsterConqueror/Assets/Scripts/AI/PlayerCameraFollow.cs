@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace MonsterConqueror.AI
 {
-    /// <summary>Kamera third-person yang mengikuti Player dan bisa diorbitkan seperti kamera Roblox.</summary>
+    /// <summary>Kamera third-person dengan orbit bebas selama klik kanan ditahan.</summary>
     [DisallowMultipleComponent]
     public sealed class PlayerCameraFollow : MonoBehaviour
     {
@@ -16,21 +16,32 @@ namespace MonsterConqueror.AI
         [SerializeField, Min(0.1f)] private float maxDistance = 12f;
         [SerializeField, Min(0f)] private float lookHeight = 1.2f;
         [SerializeField, Range(5f, 80f)] private float pitch = 22f;
-        [SerializeField, Min(0f)] private float followSmoothness = 12f;
-        [SerializeField, Min(0f)] private float mouseSensitivity = 0.15f;
+        [SerializeField, Min(0f)] private float positionFollowRate = 9f;
+        [SerializeField, Min(0.01f)] private float automaticTurnSmoothTime = 0.72f;
+        [SerializeField, Min(1f)] private float automaticTurnMaxSpeed = 75f;
+        [SerializeField, Min(0f)] private float releaseHoldTime = 0.85f;
+        [SerializeField, Min(0f)] private float orbitSensitivity = 0.11f;
+        [SerializeField, Min(1f)] private float orbitMaxSpeed = 110f;
         [SerializeField, Min(0f)] private float zoomSensitivity = 1.5f;
 
         private float yaw;
+        private float yawVelocity;
+        private float orbitYaw;
+        private float displayedPitch;
+        private float displayedDistance;
+        private float recenterAt;
+        private Vector3 smoothedLookPoint;
         private bool initialized;
+        private bool orbitHeld;
+        private bool capturedCursor;
+        private CursorLockMode previousCursorLock;
+
+        public bool IsOrbiting => isActiveAndEnabled && orbitHeld;
 
         public void SetTarget(Transform newTarget)
         {
             target = newTarget;
-            if (target != null)
-            {
-                yaw = target.eulerAngles.y;
-                initialized = true;
-            }
+            initialized = false;
         }
 
         private void LateUpdate()
@@ -47,59 +58,130 @@ namespace MonsterConqueror.AI
             if (target == null)
                 return;
 
+            Vector3 lookPoint = target.position + Vector3.up * lookHeight;
             if (!initialized)
             {
                 yaw = target.eulerAngles.y;
+                yawVelocity = 0f;
+                orbitYaw = yaw;
+                displayedPitch = pitch;
+                displayedDistance = distance;
+                recenterAt = Time.time;
+                smoothedLookPoint = lookPoint;
                 initialized = true;
             }
 
             ReadOrbitInput();
 
-            Vector3 lookPoint = target.position + Vector3.up * lookHeight;
-            Quaternion orbitRotation = Quaternion.Euler(pitch, yaw, 0f);
-            Vector3 desiredPosition = lookPoint + orbitRotation * (Vector3.back * distance);
+            float dt = Time.deltaTime;
+            if (dt <= 0f)
+                return;
 
-            float smoothing = 1f - Mathf.Exp(-followSmoothness * Time.deltaTime);
-            transform.position = Vector3.Lerp(transform.position, desiredPosition, smoothing);
+            float orbitBlend = 1f - Mathf.Exp(-12f * dt);
+            if (orbitHeld || Time.time < recenterAt)
+                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.LerpAngle(yaw, orbitYaw, orbitBlend), orbitMaxSpeed * dt);
+            else
+            {
+                float nextYaw = Mathf.SmoothDampAngle(yaw, target.eulerAngles.y, ref yawVelocity,
+                    automaticTurnSmoothTime, automaticTurnMaxSpeed, dt);
+                yaw = Mathf.MoveTowardsAngle(yaw, nextYaw, automaticTurnMaxSpeed * dt);
+            }
 
-            Vector3 lookDirection = lookPoint - transform.position;
-            if (lookDirection.sqrMagnitude > 0.001f)
-                transform.rotation = Quaternion.LookRotation(lookDirection, Vector3.up);
+            displayedPitch = Mathf.MoveTowards(displayedPitch, Mathf.Lerp(displayedPitch, pitch, orbitBlend),
+                orbitMaxSpeed * dt);
+            displayedDistance = Mathf.Lerp(displayedDistance, distance, 1f - Mathf.Exp(-7f * dt));
+            float followBlend = positionFollowRate > 0f ? 1f - Mathf.Exp(-positionFollowRate * dt) : 1f;
+            float height = Mathf.Lerp(smoothedLookPoint.y, lookPoint.y, 1f - Mathf.Exp(-4.5f * dt));
+            smoothedLookPoint = Vector3.Lerp(smoothedLookPoint, lookPoint, followBlend);
+            smoothedLookPoint.y = height;
+            Quaternion orbitRotation = Quaternion.Euler(displayedPitch, yaw, 0f);
+            transform.SetPositionAndRotation(smoothedLookPoint + orbitRotation * (Vector3.back * displayedDistance), orbitRotation);
         }
 
         private void ReadOrbitInput()
         {
-            Vector2 mouseDelta = Vector2.zero;
-            bool orbitHeld = false;
-            float scroll = 0f;
+            ReadMouse(out bool held, out Vector2 mouseDelta, out float scroll);
+            held &= Application.isFocused;
+            if (held && !orbitHeld)
+            {
+                orbitYaw = yaw;
+                yawVelocity = 0f;
+                SetCursorCaptured(true);
+            }
+            else if (!held && orbitHeld)
+            {
+                EndOrbit();
+            }
+            else if (held)
+            {
+                orbitYaw = Mathf.Repeat(orbitYaw + mouseDelta.x * orbitSensitivity, 360f);
+                pitch = Mathf.Clamp(pitch - mouseDelta.y * orbitSensitivity, 8f, 65f);
+            }
+            orbitHeld = held;
 
+            if (Mathf.Abs(scroll) > 0.001f)
+                distance = Mathf.Clamp(distance - scroll * zoomSensitivity, minDistance, maxDistance);
+        }
+
+        private static void ReadMouse(out bool held, out Vector2 delta, out float scroll)
+        {
 #if ENABLE_INPUT_SYSTEM
             Mouse mouse = Mouse.current;
             if (mouse != null)
             {
-                orbitHeld = mouse.rightButton.isPressed;
-                mouseDelta = mouse.delta.ReadValue();
+                held = mouse.rightButton.isPressed;
+                delta = mouse.delta.ReadValue();
                 scroll = mouse.scroll.ReadValue().y * 0.01f;
+                return;
             }
 #endif
 
 #if ENABLE_LEGACY_INPUT_MANAGER
-            if (Input.GetMouseButton(1))
-            {
-                orbitHeld = true;
-                mouseDelta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 20f;
-            }
+            held = Input.GetMouseButton(1);
+            delta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 20f;
             scroll = Input.GetAxis("Mouse ScrollWheel");
+#else
+            held = false;
+            delta = Vector2.zero;
+            scroll = 0f;
 #endif
+        }
 
-            if (orbitHeld)
+        private void SetCursorCaptured(bool capture)
+        {
+            if (capturedCursor == capture)
+                return;
+            if (capture)
             {
-                yaw += mouseDelta.x * mouseSensitivity;
-                pitch = Mathf.Clamp(pitch - mouseDelta.y * mouseSensitivity, 8f, 65f);
+                previousCursorLock = Cursor.lockState;
+                Cursor.lockState = CursorLockMode.Locked;
             }
+            else
+            {
+                Cursor.lockState = previousCursorLock;
+            }
+            capturedCursor = capture;
+        }
 
-            if (Mathf.Abs(scroll) > 0.001f)
-                distance = Mathf.Clamp(distance - scroll * zoomSensitivity, minDistance, maxDistance);
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+                OnDisable();
+        }
+
+        private void OnDisable()
+        {
+            if (orbitHeld)
+                EndOrbit();
+        }
+
+        private void EndOrbit()
+        {
+            orbitYaw = yaw;
+            pitch = displayedPitch;
+            recenterAt = Time.time + releaseHoldTime;
+            orbitHeld = false;
+            SetCursorCaptured(false);
         }
     }
 }

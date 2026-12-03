@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6de2581643610cd418049501198e7862, type: 3}
+  m_Name: LoveBombBiomeConfig
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterConqueror.PCG.LoveBombBiomeConfig
+  territoryAreaId: 0
+  terrainColor: {r: 0.91, g: 0.72, b: 0.78, a: 1}
+  forestFloorColor: {r: 0.76, g: 0.53, b: 0.65, a: 1}
+  treeScale: 1.12
+  treePrefab: {fileID: 5614414163136807299, guid: 3bef35cae624c8f4b8aec3be1ddf2353, type: 3}
+  smallMonster: {fileID: 8382523951650499595, guid: 6c2bb71e581cedf4f8d87e9730ae104d, type: 3}
+  mediumMonster: {fileID: 4522145906864225354, guid: 6e696f0b0048816498f621572f7dc620, type: 3}

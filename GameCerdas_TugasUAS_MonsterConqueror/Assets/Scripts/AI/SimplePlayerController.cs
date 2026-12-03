@@ -16,7 +16,10 @@ namespace MonsterConqueror.AI
 
         private CharacterController controller;
         private Transform viewTransform;
+        private PlayerCameraFollow viewFollow;
         private float verticalVelocity;
+        private Vector3 movementForward;
+        private bool wasMoving;
 
         private void Awake()
         {
@@ -40,12 +43,20 @@ namespace MonsterConqueror.AI
             }
 
             Vector2 input = ReadMoveInput();
-            Vector3 forward = viewTransform != null ? viewTransform.forward : Vector3.forward;
-            Vector3 right = viewTransform != null ? viewTransform.right : Vector3.right;
-            forward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
-            right = Vector3.ProjectOnPlane(right, Vector3.up).normalized;
+            bool moving = input.sqrMagnitude > 0.001f;
+            if (viewFollow == null && viewTransform != null)
+                viewFollow = viewTransform.GetComponent<PlayerCameraFollow>();
 
-            Vector3 movement = right * input.x + forward * input.y;
+            // Follow manual orbit, then keep the last heading while the camera recenters.
+            if (moving && (!wasMoving || (viewFollow != null && viewFollow.IsOrbiting)))
+            {
+                Vector3 forward = viewTransform != null ? viewTransform.forward : Vector3.forward;
+                movementForward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
+            }
+            wasMoving = moving;
+
+            Vector3 right = Vector3.Cross(Vector3.up, movementForward);
+            Vector3 movement = right * input.x + movementForward * input.y;
             movement = Vector3.ClampMagnitude(movement, 1f);
 
             if (controller.isGrounded && verticalVelocity < 0f)
@@ -59,27 +70,30 @@ namespace MonsterConqueror.AI
                 transform.forward = movement.normalized;
         }
 
+        private void OnDisable()
+        {
+            wasMoving = false;
+        }
+
         private static Vector2 ReadMoveInput()
         {
-            Vector2 input = Vector2.zero;
-
 #if ENABLE_INPUT_SYSTEM
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null)
             {
-                input.x = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1f : 0f) -
-                          (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1f : 0f);
-                input.y = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1f : 0f) -
-                          (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1f : 0f);
+                int horizontal = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1 : 0) -
+                                 (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1 : 0);
+                int vertical = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1 : 0) -
+                               (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1 : 0);
+                return new Vector2(horizontal, vertical);
             }
 #endif
 
 #if ENABLE_LEGACY_INPUT_MANAGER
-            if (input.sqrMagnitude < 0.001f)
-                input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+#else
+            return Vector2.zero;
 #endif
-
-            return input;
         }
     }
 }

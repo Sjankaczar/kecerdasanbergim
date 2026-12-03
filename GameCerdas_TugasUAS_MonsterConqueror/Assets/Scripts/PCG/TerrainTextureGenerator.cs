@@ -22,7 +22,9 @@ namespace MonsterConqueror.PCG
             Color cForest,
             Color cPath,
             int fungiAreaId,
-            Color fungiForestColor)
+            Color fungiForestColor,
+            int loveBombAreaId,
+            Color loveBombForestColor)
         {
             int texWidth = config.textureResolution;
             int texHeight = config.textureResolution;
@@ -151,7 +153,8 @@ namespace MonsterConqueror.PCG
                         if (sdfPixels <= 0.75f)
                         {
                             float forestAlpha = Mathf.SmoothStep(0.75f, -0.75f, sdfPixels);
-                            Color forestSurface = areaId == fungiAreaId ? fungiForestColor : cForest;
+                            Color forestSurface = areaId == fungiAreaId ? fungiForestColor :
+                                areaId == loveBombAreaId ? loveBombForestColor : cForest;
                             finalColor = Color.Lerp(finalColor, forestSurface, forestAlpha);
                         }
                     }
