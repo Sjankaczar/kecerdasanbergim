@@ -17,5 +17,15 @@ MonoBehaviour:
   forestFloorColor: {r: 0.3882353, g: 0.654902, b: 0.12156863, a: 1}
   treeScale: 1.12
   treePrefab: {fileID: 5614414163136807299, guid: 3bef35cae624c8f4b8aec3be1ddf2353, type: 3}
+  cottagePrefab: {fileID: 33954864656580601, guid: ca0cc3693a8b0534db80ecc2fb6267d4, type: 3}
+  baseGrassPrefab: {fileID: 203264663342731564, guid: 174f5ed8529fa6e4c9ececa7187742ea, type: 3}
+  tallGrassPrefab: {fileID: 853634884011068373, guid: 08bcb42cc4111824285a5d4e68fa2a05, type: 3}
+  smallLeafPrefab: {fileID: 1290880864511668928, guid: ea5181235f13e904b847b85794b54949, type: 3}
+  flowerBushPrefabs:
+  - {fileID: 7523977297380554015, guid: b471bd2be914c6249867ad0f41b283a9, type: 3}
+  - {fileID: 8234049718017694596, guid: 527d087d451313249b84c0996db16c7e, type: 3}
+  - {fileID: 9175069261561781667, guid: a4638f2a8fb29584082242b5d5ec7bad, type: 3}
   smallMonster: {fileID: 8382523951650499595, guid: 6c2bb71e581cedf4f8d87e9730ae104d, type: 3}
+  smallMonsterCount: 6
   mediumMonster: {fileID: 4522145906864225354, guid: 6e696f0b0048816498f621572f7dc620, type: 3}
+  mediumMonsterCount: 4

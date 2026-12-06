@@ -24,9 +24,14 @@ namespace MonsterConqueror.AI
             List<Vector3> loveBombCells = null,
             GameObject smallMonster = null,
             GameObject mediumMonster = null,
-            Collider ground = null)
+            Collider ground = null,
+            int smallMonsterCount = 1,
+            int mediumMonsterCount = 1)
         {
-            if (forestCells == null || forestCells.Count == 0 || packCount <= 0 || enemiesPerPack <= 0)
+            bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
+            bool spawnLoveBomb = loveBombCells != null && loveBombCells.Count > 0 &&
+                ((smallMonster != null && smallMonsterCount > 0) || (mediumMonster != null && mediumMonsterCount > 0));
+            if (!spawnForestPacks && !spawnLoveBomb)
             {
                 Debug.LogWarning("Forest enemy tidak dibuat: sel hutan kosong atau jumlah pack 0.");
                 return;
@@ -36,9 +41,9 @@ namespace MonsterConqueror.AI
             if (parent != null)
                 root.transform.SetParent(parent, true);
 
-            List<Vector3> candidates = new List<Vector3>(forestCells);
+            List<Vector3> candidates = spawnForestPacks ? new List<Vector3>(forestCells) : new List<Vector3>();
             HashSet<Vector2Int> forestCellSet = new HashSet<Vector2Int>();
-            foreach (Vector3 point in forestCells)
+            foreach (Vector3 point in candidates)
                 forestCellSet.Add(ToCell(point, tileSize));
 
             List<Vector3> packCenters = new List<Vector3>();
@@ -94,41 +99,10 @@ namespace MonsterConqueror.AI
                 }
             }
 
-            if (loveBombCells != null && (smallMonster != null || mediumMonster != null))
+            if (spawnLoveBomb)
             {
-                HashSet<Vector2Int> loveBombCellSet = new HashSet<Vector2Int>();
-                foreach (Vector3 cell in loveBombCells)
-                    loveBombCellSet.Add(ToCell(cell, tileSize));
-
-                Transform loveBombPack = new GameObject("Love_Bomb_Monsters").transform;
-                loveBombPack.SetParent(root.transform, false);
-                List<Vector3> occupied = new List<Vector3>();
-                foreach (NavMeshAgent agent in root.GetComponentsInChildren<NavMeshAgent>())
-                    occupied.Add(agent.transform.position);
-
-                if (TrySpawnLoveBombMonster(smallMonster, 0.9f, "Kaki", occupied))
-                    spawned++;
-                if (TrySpawnLoveBombMonster(mediumMonster, 1.4f, "Cylinder", occupied))
-                    spawned++;
-
-                bool TrySpawnLoveBombMonster(GameObject prefab, float height, string legName, List<Vector3> usedPositions)
-                {
-                    if (prefab == null)
-                        return false;
-
-                    foreach (Vector3 point in loveBombCells)
-                    {
-                        if (!TrySampleForestPosition(point, tileSize, loveBombCellSet, out NavMeshHit hit) ||
-                            usedPositions.Exists(position => HorizontalDistance(position, hit.position) < 1.5f))
-                            continue;
-
-                        CreateEnemy(prefab.name, loveBombPack, hit.position, hit.position, roamRadius,
-                            perceptionRange, perceptionAngle, prefab, height, legName, ground);
-                        usedPositions.Add(hit.position);
-                        return true;
-                    }
-                    return false;
-                }
+                spawned += SpawnLoveBombMonsters(loveBombCells, root.transform, smallMonster, mediumMonster,
+                    smallMonsterCount, mediumMonsterCount, tileSize, roamRadius, perceptionRange, perceptionAngle, ground);
             }
 
             GameObject player = FindPlayer();
@@ -172,6 +146,51 @@ namespace MonsterConqueror.AI
             }
 
             Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan; Player ditempatkan dekat pack pertama jika tersedia.");
+        }
+
+        private static int SpawnLoveBombMonsters(List<Vector3> cells, Transform root, GameObject smallMonster,
+            GameObject mediumMonster, int smallCount, int mediumCount, float tileSize, float roamRadius,
+            float perceptionRange, float perceptionAngle, Collider ground)
+        {
+            smallCount = smallMonster != null ? Mathf.Max(0, smallCount) : 0;
+            mediumCount = mediumMonster != null ? Mathf.Max(0, mediumCount) : 0;
+            var shuffled = new List<Vector3>(cells);
+            var cellSet = new HashSet<Vector2Int>();
+            foreach (Vector3 cell in cells)
+                cellSet.Add(ToCell(cell, tileSize));
+            for (int i = shuffled.Count - 1; i > 0; i--)
+            {
+                int other = Random.Range(0, i + 1);
+                (shuffled[i], shuffled[other]) = (shuffled[other], shuffled[i]);
+            }
+
+            var occupied = new List<Vector3>();
+            foreach (NavMeshAgent agent in root.GetComponentsInChildren<NavMeshAgent>())
+                occupied.Add(agent.transform.position);
+
+            Transform group = new GameObject("Love_Bomb_Monsters").transform;
+            group.SetParent(root, false);
+            int smallSpawned = 0;
+            int mediumSpawned = 0;
+            foreach (Vector3 point in shuffled)
+            {
+                if (smallSpawned >= smallCount && mediumSpawned >= mediumCount)
+                    break;
+                if (!TrySampleForestPosition(point, tileSize, cellSet, out NavMeshHit hit) ||
+                    occupied.Exists(position => HorizontalDistance(position, hit.position) < 3f))
+                    continue;
+
+                bool useSmall = smallSpawned < smallCount &&
+                    (mediumSpawned >= mediumCount || smallSpawned <= mediumSpawned);
+                GameObject prefab = useSmall ? smallMonster : mediumMonster;
+                int index = useSmall ? ++smallSpawned : ++mediumSpawned;
+                CreateEnemy($"{prefab.name}_{index}", group, hit.position, hit.position, roamRadius,
+                    perceptionRange, perceptionAngle, prefab, useSmall ? 0.9f : 1.4f,
+                    useSmall ? "Kaki" : "Cylinder", ground);
+                occupied.Add(hit.position);
+            }
+
+            return smallSpawned + mediumSpawned;
         }
 
         private static void CreateEnemy(string name, Transform parent, Vector3 position, Vector3 center,

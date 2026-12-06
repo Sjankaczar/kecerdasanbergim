@@ -18,7 +18,7 @@ namespace MonsterConqueror.PCG
             GameObject buildingPrefab,
             GameObject fencePrefab,
             FungiBiomeConfig fungiBiome,
-            int loveBombAreaId,
+            LoveBombBiomeConfig loveBombBiome,
             Transform parent)
         {
             float tileSize = config.tileSize;
@@ -28,7 +28,8 @@ namespace MonsterConqueror.PCG
             // ==========================================
             // 1. INSTANSIASI BANGUNAN DESA
             // ==========================================
-            if (buildingPrefab != null || loveBombAreaId >= 0)
+            GameObject cottagePrefab = loveBombBiome != null ? loveBombBiome.cottagePrefab : null;
+            if (buildingPrefab != null || cottagePrefab != null)
             {
                 GameObject villagesRoot = new GameObject("Villages");
                 villagesRoot.transform.SetParent(parent, false);
@@ -43,10 +44,9 @@ namespace MonsterConqueror.PCG
                     if (fungiBiome != null && fungiBiome.enabled && v.areaId == fungiBiome.territoryAreaId)
                         continue;
 
-                    LoveBombVillageHouses cottages = v.areaId == loveBombAreaId && v.buildingPositions.Count > 0
-                        ? vGroup.AddComponent<LoveBombVillageHouses>()
-                        : null;
-                    if (cottages == null && buildingPrefab == null)
+                    bool useCottage = cottagePrefab != null && v.areaId == loveBombBiome.territoryAreaId;
+                    GameObject villagePrefab = useCottage ? cottagePrefab : buildingPrefab;
+                    if (villagePrefab == null)
                         continue;
 
                     for (int b = 0; b < v.buildingPositions.Count; b++)
@@ -57,7 +57,7 @@ namespace MonsterConqueror.PCG
 
                         // Rotasi sedikit bervariasi agar desa terlihat alami
                         float angle = (b * 90f) % 360f;
-                        if (cottages != null)
+                        if (useCottage)
                         {
                             Vector2Int towardCenter = v.center - bp;
                             if (towardCenter != Vector2Int.zero)
@@ -65,14 +65,19 @@ namespace MonsterConqueror.PCG
                                 angle = Mathf.Atan2(towardCenter.x, towardCenter.y) * Mathf.Rad2Deg;
                                 angle = Mathf.Round(angle / 90f) * 90f;
                             }
-                            float scale = Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
-                            cottages.AddHouse(b + 1, worldPos, Quaternion.Euler(0f, angle, 0f), scale);
-                            continue;
                         }
                         Quaternion rot = Quaternion.Euler(0, angle, 0);
 
-                        GameObject buildingObj = Object.Instantiate(buildingPrefab, worldPos, rot, vGroup.transform);
-                        buildingObj.name = $"Building_{b + 1}";
+                        GameObject buildingObj = Object.Instantiate(villagePrefab, worldPos, rot, vGroup.transform);
+                        if (useCottage)
+                        {
+                            buildingObj.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+                            buildingObj.name = $"Love_Bomb_Cottage_{b + 1}";
+                        }
+                        else
+                        {
+                            buildingObj.name = $"Building_{b + 1}";
+                        }
                     }
                 }
             }

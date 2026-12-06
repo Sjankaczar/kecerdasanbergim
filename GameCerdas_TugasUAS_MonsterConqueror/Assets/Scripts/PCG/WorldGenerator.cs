@@ -265,7 +265,7 @@ namespace MonsterConqueror.PCG
                 buildingPrefab,
                 fencePrefab,
                 fungiBiome,
-                useLoveBombBiome ? loveBombAreaId : -1,
+                useLoveBombBiome ? loveBombBiome : null,
                 levelRoot
             );
 
@@ -282,7 +282,7 @@ namespace MonsterConqueror.PCG
             if (useLoveBombBiome)
             {
                 loveBombBiome.PlaceTrees(partition.areaMap, features, heightmap, config, currentSeed, levelRoot);
-                LoveBombFlowers.Place(terrain, partition, features, config, loveBombAreaId, currentSeed);
+                LoveBombFlowers.Place(terrain, partition, features, config, loveBombBiome, currentSeed);
             }
 
             totalVillages = features.villages.Count;
@@ -315,7 +315,7 @@ namespace MonsterConqueror.PCG
                     float y = HeightmapGenerator.GetInterpolatedHeight(heightmap, cell.x, cell.y);
                     Vector3 point = new Vector3(cell.x * config.tileSize, y, cell.y * config.tileSize);
                     forestSpawnPoints.Add(point);
-                    if (loveBombBiome != null && partition.areaMap[cell.x, cell.y] == loveBombBiome.territoryAreaId)
+                    if (useLoveBombBiome && partition.areaMap[cell.x, cell.y] == loveBombAreaId)
                         loveBombSpawnPoints.Add(point);
                 }
                 generationRoutine = StartCoroutine(BakeNavMeshRoutine(forestSpawnPoints, loveBombSpawnPoints,
@@ -383,7 +383,9 @@ namespace MonsterConqueror.PCG
                     loveBombSpawnPoints,
                     loveBombBiome != null ? loveBombBiome.smallMonster : null,
                     loveBombBiome != null ? loveBombBiome.mediumMonster : null,
-                    ground
+                    ground,
+                    loveBombBiome != null ? loveBombBiome.smallMonsterCount : 0,
+                    loveBombBiome != null ? loveBombBiome.mediumMonsterCount : 0
                 );
                 BindMapPlayer();
             }

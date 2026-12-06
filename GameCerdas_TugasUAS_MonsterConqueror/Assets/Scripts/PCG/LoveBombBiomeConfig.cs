@@ -10,8 +10,15 @@ namespace MonsterConqueror.PCG
         public Color forestFloorColor = new Color32(99, 167, 31, 255);
         [Min(0.1f)] public float treeScale = 1.12f;
         public GameObject treePrefab;
+        public GameObject cottagePrefab;
+        public GameObject baseGrassPrefab;
+        public GameObject tallGrassPrefab;
+        public GameObject smallLeafPrefab;
+        public GameObject[] flowerBushPrefabs;
         public GameObject smallMonster;
+        [Min(0)] public int smallMonsterCount = 6;
         public GameObject mediumMonster;
+        [Min(0)] public int mediumMonsterCount = 4;
 
         public void PlaceTrees(int[,] areas, WorldFeatures features, float[,] heights, WorldConfig world,
             int seed, Transform parent)
