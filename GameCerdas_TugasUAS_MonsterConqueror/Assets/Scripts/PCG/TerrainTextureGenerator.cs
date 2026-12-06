@@ -152,11 +152,21 @@ namespace MonsterConqueror.PCG
                         // [-0.75px, +0.75px]: transisi sub-pixel mulus anti jaggies
                         if (sdfPixels <= 0.75f)
                         {
-                            float forestAlpha = Mathf.SmoothStep(0.75f, -0.75f, sdfPixels);
+                            float forestAlpha = areaId == loveBombAreaId
+                                ? Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(-0.75f, 0.75f, sdfPixels))
+                                : Mathf.SmoothStep(0.75f, -0.75f, sdfPixels);
                             Color forestSurface = areaId == fungiAreaId ? fungiForestColor :
                                 areaId == loveBombAreaId ? loveBombForestColor : cForest;
                             finalColor = Color.Lerp(finalColor, forestSurface, forestAlpha);
                         }
+                    }
+
+                    if (areaId == loveBombAreaId)
+                    {
+                        float patches = Mathf.PerlinNoise(gx * 0.39f, gz * 0.39f);
+                        float blades = Mathf.PerlinNoise(gx * 8f, gz * 8f);
+                        finalColor *= 0.88f + patches * 0.18f + blades * 0.08f;
+                        finalColor.a = 1f;
                     }
 
                     // C. Evaluasi Jalan dengan Kurva Halus & Anti-Aliasing (1.5 pixel)

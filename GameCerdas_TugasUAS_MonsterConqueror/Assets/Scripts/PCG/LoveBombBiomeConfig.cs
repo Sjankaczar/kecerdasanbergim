@@ -6,8 +6,8 @@ namespace MonsterConqueror.PCG
     public sealed class LoveBombBiomeConfig : ScriptableObject
     {
         [Range(0, 2)] public int territoryAreaId;
-        public Color terrainColor = new Color(0.91f, 0.72f, 0.78f);
-        public Color forestFloorColor = new Color(0.76f, 0.53f, 0.65f);
+        public Color terrainColor = new Color32(112, 181, 34, 255);
+        public Color forestFloorColor = new Color32(99, 167, 31, 255);
         [Min(0.1f)] public float treeScale = 1.12f;
         public GameObject treePrefab;
         public GameObject smallMonster;

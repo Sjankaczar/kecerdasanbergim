@@ -217,9 +217,9 @@ namespace MonsterConqueror.PCG
             }
 
             int loveBombAreaId = loveBombBiome != null ? loveBombBiome.territoryAreaId : -1;
-            bool placeLoveBombTrees = loveBombAreaId >= 0 &&
+            bool useLoveBombBiome = loveBombAreaId >= 0 &&
                 (fungiBiome == null || !fungiBiome.enabled || loveBombAreaId != fungiBiome.territoryAreaId);
-            if (placeLoveBombTrees)
+            if (useLoveBombBiome)
             {
                 if (loveBombAreaId == 0) cArea1 = loveBombBiome.terrainColor;
                 else if (loveBombAreaId == 1) cArea2 = loveBombBiome.terrainColor;
@@ -240,7 +240,7 @@ namespace MonsterConqueror.PCG
                 cPath,
                 fungiBiome != null && fungiBiome.enabled ? fungiBiome.territoryAreaId : -1,
                 fungiBiome != null ? fungiBiome.forestFloorColor : cForest,
-                placeLoveBombTrees ? loveBombAreaId : -1,
+                useLoveBombBiome ? loveBombAreaId : -1,
                 loveBombBiome != null ? loveBombBiome.forestFloorColor : cForest,
                 levelRoot
             );
@@ -265,6 +265,7 @@ namespace MonsterConqueror.PCG
                 buildingPrefab,
                 fencePrefab,
                 fungiBiome,
+                useLoveBombBiome ? loveBombAreaId : -1,
                 levelRoot
             );
 
@@ -278,9 +279,10 @@ namespace MonsterConqueror.PCG
                 levelRoot
             );
 
-            if (placeLoveBombTrees)
+            if (useLoveBombBiome)
             {
                 loveBombBiome.PlaceTrees(partition.areaMap, features, heightmap, config, currentSeed, levelRoot);
+                LoveBombFlowers.Place(terrain, partition, features, config, loveBombAreaId, currentSeed);
             }
 
             totalVillages = features.villages.Count;
