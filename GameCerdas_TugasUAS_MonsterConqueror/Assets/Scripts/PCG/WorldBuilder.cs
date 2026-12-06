@@ -19,17 +19,21 @@ namespace MonsterConqueror.PCG
             GameObject fencePrefab,
             FungiBiomeConfig fungiBiome,
             LoveBombBiomeConfig loveBombBiome,
-            Transform parent)
+            Transform parent,
+            GoblinBiomeConfig goblinBiome = null)
         {
             float tileSize = config.tileSize;
             int width = heightmap.GetLength(0);
             int height = heightmap.GetLength(1);
+            System.Random placementRandom = new System.Random(config.seed ^ 0x2C1B3C6D);
 
             // ==========================================
             // 1. INSTANSIASI BANGUNAN DESA
             // ==========================================
             GameObject cottagePrefab = loveBombBiome != null ? loveBombBiome.cottagePrefab : null;
-            if (buildingPrefab != null || cottagePrefab != null)
+            bool hasGoblinTents = goblinBiome != null && goblinBiome.enabled &&
+                goblinBiome.villageTents != null && goblinBiome.villageTents.Length > 0;
+            if (buildingPrefab != null || cottagePrefab != null || hasGoblinTents)
             {
                 GameObject villagesRoot = new GameObject("Villages");
                 villagesRoot.transform.SetParent(parent, false);
@@ -44,9 +48,9 @@ namespace MonsterConqueror.PCG
                     if (fungiBiome != null && fungiBiome.enabled && v.areaId == fungiBiome.territoryAreaId)
                         continue;
 
-                    bool useCottage = cottagePrefab != null && v.areaId == loveBombBiome.territoryAreaId;
-                    GameObject villagePrefab = useCottage ? cottagePrefab : buildingPrefab;
-                    if (villagePrefab == null)
+                    bool useCottage = cottagePrefab != null && loveBombBiome != null && v.areaId == loveBombBiome.territoryAreaId;
+                    bool useGoblinTents = !useCottage && hasGoblinTents && v.areaId == goblinBiome.territoryAreaId;
+                    if (!useCottage && !useGoblinTents && buildingPrefab == null)
                         continue;
 
                     for (int b = 0; b < v.buildingPositions.Count; b++)
@@ -55,15 +59,31 @@ namespace MonsterConqueror.PCG
                         float y = heightmap[bp.x, bp.y];
                         Vector3 worldPos = new Vector3(bp.x * tileSize, y, bp.y * tileSize);
 
+                        GameObject villagePrefab = buildingPrefab;
+                        if (useCottage)
+                        {
+                            villagePrefab = cottagePrefab;
+                        }
+                        else if (useGoblinTents)
+                        {
+                            int variantIndex = (b + Mathf.Abs(config.seed)) % goblinBiome.villageTents.Length;
+                            villagePrefab = goblinBiome.villageTents[variantIndex] ?? buildingPrefab;
+                        }
+                        if (villagePrefab == null)
+                            continue;
+
                         // Rotasi sedikit bervariasi agar desa terlihat alami
                         float angle = (b * 90f) % 360f;
-                        if (useCottage)
+                        if (useCottage || useGoblinTents)
                         {
                             Vector2Int towardCenter = v.center - bp;
                             if (towardCenter != Vector2Int.zero)
                             {
                                 angle = Mathf.Atan2(towardCenter.x, towardCenter.y) * Mathf.Rad2Deg;
-                                angle = Mathf.Round(angle / 90f) * 90f;
+                                if (useCottage)
+                                    angle = Mathf.Round(angle / 90f) * 90f;
+                                else
+                                    angle += Mathf.Lerp(-12f, 12f, (float)placementRandom.NextDouble());
                             }
                         }
                         Quaternion rot = Quaternion.Euler(0, angle, 0);
@@ -73,6 +93,13 @@ namespace MonsterConqueror.PCG
                         {
                             buildingObj.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
                             buildingObj.name = $"Love_Bomb_Cottage_{b + 1}";
+                        }
+                        else if (useGoblinTents)
+                        {
+                            float fitScale = Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+                            float jitter = 1f + Mathf.Lerp(-goblinBiome.scaleVariation, goblinBiome.scaleVariation, (float)placementRandom.NextDouble());
+                            buildingObj.transform.localScale *= fitScale * jitter;
+                            buildingObj.name = $"{villagePrefab.name}_{b + 1}";
                         }
                         else
                         {
@@ -85,7 +112,9 @@ namespace MonsterConqueror.PCG
             // ==========================================
             // 2. INSTANSIASI POSKO PENJAGAAN & PAGAR
             // ==========================================
-            if (buildingPrefab != null || fencePrefab != null)
+            bool hasGoblinOutpostTents = goblinBiome != null && goblinBiome.enabled &&
+                goblinBiome.outpostTents != null && goblinBiome.outpostTents.Length > 0;
+            if (buildingPrefab != null || fencePrefab != null || hasGoblinOutpostTents)
             {
                 GameObject outpostsRoot = new GameObject("Outposts");
                 outpostsRoot.transform.SetParent(parent, false);
@@ -105,10 +134,23 @@ namespace MonsterConqueror.PCG
                     Vector3 worldPos = new Vector3(pos.x * tileSize, y, pos.y * tileSize);
 
                     // 1 Bangunan posko
-                    if (buildingPrefab != null)
+                    bool useGoblinOutpost = hasGoblinOutpostTents && op.areaId == goblinBiome.territoryAreaId;
+                    GameObject postPrefab = useGoblinOutpost
+                        ? (goblinBiome.outpostTents[(i + Mathf.Abs(config.seed)) % goblinBiome.outpostTents.Length] ?? buildingPrefab)
+                        : buildingPrefab;
+                    if (postPrefab != null)
                     {
-                        GameObject postBuilding = Object.Instantiate(buildingPrefab, worldPos, Quaternion.identity, opGroup.transform);
-                        postBuilding.name = "Outpost_Main_Building";
+                        Quaternion postRot = useGoblinOutpost ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
+                        GameObject postBuilding = Object.Instantiate(postPrefab, worldPos, postRot, opGroup.transform);
+                        if (useGoblinOutpost)
+                        {
+                            postBuilding.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+                            postBuilding.name = $"Goblin_Outpost_{postPrefab.name}";
+                        }
+                        else
+                        {
+                            postBuilding.name = "Outpost_Main_Building";
+                        }
                     }
 
                     // Tembok pagar di sekeliling posko

@@ -49,6 +49,9 @@ namespace MonsterConqueror.PCG
         [Header("Love Bomb Biome")]
         [SerializeField] private LoveBombBiomeConfig loveBombBiome;
 
+        [Header("Goblin Biome")]
+        [SerializeField] private GoblinBiomeConfig goblinBiome;
+
         [Header("Navigation (Optional)")]
         [SerializeField] private NavMeshSurface navMeshSurface;
 
@@ -76,6 +79,8 @@ namespace MonsterConqueror.PCG
                 fungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
             if (loveBombBiome == null)
                 loveBombBiome = Resources.Load<LoveBombBiomeConfig>("LoveBombBiomeConfig");
+            if (goblinBiome == null)
+                goblinBiome = Resources.Load<GoblinBiomeConfig>("GoblinBiomeConfig");
             if (config == null)
             {
                 config = ScriptableObject.CreateInstance<WorldConfig>();
@@ -155,6 +160,13 @@ namespace MonsterConqueror.PCG
             {
                 config = ScriptableObject.CreateInstance<WorldConfig>();
             }
+
+            if (fungiBiome == null)
+                fungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
+            if (loveBombBiome == null)
+                loveBombBiome = Resources.Load<LoveBombBiomeConfig>("LoveBombBiomeConfig");
+            if (goblinBiome == null)
+                goblinBiome = Resources.Load<GoblinBiomeConfig>("GoblinBiomeConfig");
 
             ClearWorld();
 
@@ -266,7 +278,8 @@ namespace MonsterConqueror.PCG
                 fencePrefab,
                 fungiBiome,
                 useLoveBombBiome ? loveBombBiome : null,
-                levelRoot
+                levelRoot,
+                goblinBiome
             );
 
             FungiBiomeBuilder.Build(
