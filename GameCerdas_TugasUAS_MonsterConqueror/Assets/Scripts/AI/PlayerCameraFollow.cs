@@ -23,6 +23,8 @@ namespace MonsterConqueror.AI
         [SerializeField, Min(0f)] private float orbitSensitivity = 0.11f;
         [SerializeField, Min(1f)] private float orbitMaxSpeed = 110f;
         [SerializeField, Min(0f)] private float zoomSensitivity = 1.5f;
+        [SerializeField] private LayerMask collisionMask = ~0;
+        [SerializeField, Min(0f)] private float collisionPadding = 0.2f;
 
         private float yaw;
         private float yawVelocity;
@@ -95,7 +97,23 @@ namespace MonsterConqueror.AI
             smoothedLookPoint = Vector3.Lerp(smoothedLookPoint, lookPoint, followBlend);
             smoothedLookPoint.y = height;
             Quaternion orbitRotation = Quaternion.Euler(displayedPitch, yaw, 0f);
-            transform.SetPositionAndRotation(smoothedLookPoint + orbitRotation * (Vector3.back * displayedDistance), orbitRotation);
+            Vector3 desiredPosition = smoothedLookPoint + orbitRotation * (Vector3.back * displayedDistance);
+            Vector3 castDirection = desiredPosition - smoothedLookPoint;
+            float castDistance = castDirection.magnitude;
+            if (castDistance > 0.001f)
+            {
+                castDirection /= castDistance;
+                RaycastHit[] hits = Physics.RaycastAll(smoothedLookPoint, castDirection, castDistance,
+                    collisionMask, QueryTriggerInteraction.Ignore);
+                float nearest = castDistance;
+                foreach (RaycastHit hit in hits)
+                {
+                    if (target != null && (hit.transform == target || hit.transform.IsChildOf(target))) continue;
+                    nearest = Mathf.Min(nearest, hit.distance - collisionPadding);
+                }
+                desiredPosition = smoothedLookPoint + castDirection * Mathf.Max(0.15f, nearest);
+            }
+            transform.SetPositionAndRotation(desiredPosition, orbitRotation);
         }
 
         private void ReadOrbitInput()

@@ -15,12 +15,12 @@ MonoBehaviour:
   enabled: 1
   territoryAreaId: 1
   villageTents:
-  - {fileID: 8016424935845213248, guid: cf163608c3c7fbe48ada485b4c6d1431, type: 3}
-  - {fileID: 6675274875736372102, guid: 19a03d33367a3494eae84ad35fb57460, type: 3}
-  - {fileID: 6458468520004263201, guid: 49856732cd037cf479210f3e84fd5ec6, type: 3}
-  chieftainHouse: {fileID: 6458468520004263201, guid: 49856732cd037cf479210f3e84fd5ec6, type: 3}
+  - {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
+  chieftainHouse: {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
   outpostTents:
-  - {fileID: 8016424935845213248, guid: cf163608c3c7fbe48ada485b4c6d1431, type: 3}
-  - {fileID: 6675274875736372102, guid: 19a03d33367a3494eae84ad35fb57460, type: 3}
-  - {fileID: 6458468520004263201, guid: 49856732cd037cf479210f3e84fd5ec6, type: 3}
+  - {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
+  treePrefab: {fileID: 88300338051401748, guid: 12e706c4ca40b414482cc97c81908374, type: 3}
+  treeScale: 1
+  treeSpacing: 7
+  buildingScaleMultiplier: 5
   scaleVariation: 0.1

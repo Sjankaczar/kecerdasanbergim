@@ -292,6 +292,9 @@ namespace MonsterConqueror.PCG
                 levelRoot
             );
 
+            if (goblinBiome != null && goblinBiome.enabled)
+                goblinBiome.PlaceTrees(partition.areaMap, features, heightmap, config, currentSeed, levelRoot);
+
             if (useLoveBombBiome)
             {
                 loveBombBiome.PlaceTrees(partition.areaMap, features, heightmap, config, currentSeed, levelRoot);
@@ -331,9 +334,52 @@ namespace MonsterConqueror.PCG
                     if (useLoveBombBiome && partition.areaMap[cell.x, cell.y] == loveBombAreaId)
                         loveBombSpawnPoints.Add(point);
                 }
+                List<AreaSpawnCandidate> areaSpawnCandidates = BuildAreaSpawnCandidates(
+                    partition.areaMap, forestSpawnPoints, config.tileSize);
                 generationRoutine = StartCoroutine(BakeNavMeshRoutine(forestSpawnPoints, loveBombSpawnPoints,
-                    terrain.GetComponent<Collider>()));
+                    terrain.GetComponent<Collider>(), areaSpawnCandidates));
             }
+        }
+
+        private static List<AreaSpawnCandidate> BuildAreaSpawnCandidates(int[,] areaMap,
+            List<Vector3> forestSpawnPoints, float tileSize)
+        {
+            List<AreaSpawnCandidate> result = new List<AreaSpawnCandidate>();
+            if (areaMap == null) return result;
+            int maxAreaId = -1;
+            for (int z = 0; z < areaMap.GetLength(1); z++)
+                for (int x = 0; x < areaMap.GetLength(0); x++)
+                    maxAreaId = Mathf.Max(maxAreaId, areaMap[x, z]);
+
+            for (int areaId = 0; areaId <= maxAreaId; areaId++)
+            {
+                double sumX = 0d, sumZ = 0d;
+                int count = 0;
+                for (int z = 0; z < areaMap.GetLength(1); z++)
+                    for (int x = 0; x < areaMap.GetLength(0); x++)
+                        if (areaMap[x, z] == areaId) { sumX += x; sumZ += z; count++; }
+                if (count == 0) continue;
+
+                float centerX = (float)(sumX / count);
+                float centerZ = (float)(sumZ / count);
+                Vector3 areaCenter = new Vector3(centerX * tileSize, 0f, centerZ * tileSize);
+                Vector3 selected = areaCenter;
+                float closestSqr = float.MaxValue;
+                if (forestSpawnPoints != null)
+                {
+                    foreach (Vector3 candidate in forestSpawnPoints)
+                    {
+                        int x = Mathf.RoundToInt(candidate.x / tileSize);
+                        int z = Mathf.RoundToInt(candidate.z / tileSize);
+                        if (x < 0 || z < 0 || x >= areaMap.GetLength(0) || z >= areaMap.GetLength(1) ||
+                            areaMap[x, z] != areaId) continue;
+                        float distance = (candidate - areaCenter).sqrMagnitude;
+                        if (distance < closestSqr) { closestSqr = distance; selected = candidate; }
+                    }
+                }
+                result.Add(new AreaSpawnCandidate(areaId, selected));
+            }
+            return result;
         }
 
         private void UpdateSeedDisplay()
@@ -374,7 +420,7 @@ namespace MonsterConqueror.PCG
         }
 
         private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints, List<Vector3> loveBombSpawnPoints,
-            Collider ground)
+            Collider ground, List<AreaSpawnCandidate> areaSpawnCandidates)
         {
             yield return null;
 
@@ -398,7 +444,8 @@ namespace MonsterConqueror.PCG
                     loveBombBiome != null ? loveBombBiome.mediumMonster : null,
                     ground,
                     loveBombBiome != null ? loveBombBiome.smallMonsterCount : 0,
-                    loveBombBiome != null ? loveBombBiome.mediumMonsterCount : 0
+                    loveBombBiome != null ? loveBombBiome.mediumMonsterCount : 0,
+                    areaSpawnCandidates
                 );
                 BindMapPlayer();
             }

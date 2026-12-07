@@ -18,6 +18,8 @@ public static class GoblinAssetFactory
     private const string MaterialsFolder = ArtRoot + "/Materials";
     private const string PrefabsFolder = "Assets/Prefabs/Biomes/Goblin/Settlements";
     private const string ConfigPath = "Assets/Resources/GoblinBiomeConfig.asset";
+    private const string GeneratorRevisionKey = "GoblinAssetFactory.Revision";
+    private const int GeneratorRevision = 4;
 
     private const string PaletteAssetPath = MaterialsFolder + "/Tex_Goblin_Huts_Palette.asset";
     private const string MaterialAssetPath = MaterialsFolder + "/Mat_Goblin_Huts.mat";
@@ -36,7 +38,22 @@ public static class GoblinAssetFactory
     {
         if (EditorApplication.isCompiling || EditorApplication.isUpdating)
             return;
-        if (AssetDatabase.LoadAssetAtPath<GoblinBiomeConfig>(ConfigPath) != null &&
+
+        // Keep the imported goblintent2 model configured for PCG. Do not regenerate
+        // the deleted procedural tent prefabs over this explicit biome assignment.
+        GoblinBiomeConfig currentConfig = AssetDatabase.LoadAssetAtPath<GoblinBiomeConfig>(ConfigPath);
+        GameObject importedTent = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Biomes/Goblin/Settlements/GoblinTent2/goblintent2.obj");
+        if (currentConfig != null && importedTent != null &&
+            currentConfig.chieftainHouse == importedTent &&
+            currentConfig.villageTents != null && currentConfig.villageTents.Length == 1 &&
+            currentConfig.villageTents[0] == importedTent &&
+            currentConfig.outpostTents != null && currentConfig.outpostTents.Length == 1 &&
+            currentConfig.outpostTents[0] == importedTent)
+            return;
+
+        if (EditorPrefs.GetInt(GeneratorRevisionKey, 0) >= GeneratorRevision &&
+            currentConfig != null &&
             AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Goblin_Tent_01_Simple.prefab") != null &&
             AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Goblin_Tent_02_Rounded.prefab") != null &&
             AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabsFolder}/Goblin_Tent_03_StoneBase.prefab") != null)
@@ -134,16 +151,26 @@ public static class GoblinAssetFactory
             AssetDatabase.CreateAsset(config, ConfigPath);
         }
 
+        GameObject importedTent = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Biomes/Goblin/Settlements/GoblinTent2/goblintent2.obj");
+        GameObject[] settlementTents = importedTent != null
+            ? new[] { importedTent }
+            : new[] { simplePrefab, roundedPrefab, stoneBasePrefab };
+
         config.enabled = true;
         config.territoryAreaId = 1;
-        config.villageTents = new[] { simplePrefab, roundedPrefab, stoneBasePrefab };
-        config.outpostTents = new[] { simplePrefab, roundedPrefab, stoneBasePrefab };
-        config.chieftainHouse = stoneBasePrefab;
+        config.villageTents = settlementTents;
+        config.outpostTents = settlementTents;
+        config.chieftainHouse = importedTent != null ? importedTent : stoneBasePrefab;
         config.scaleVariation = 0.1f;
+        config.buildingScaleMultiplier = 5f;
+        config.treePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            "Assets/Prefabs/Biomes/Goblin/Nature/Goblin_Tree_01_Broadleaf.prefab");
 
         EditorUtility.SetDirty(config);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+        EditorPrefs.SetInt(GeneratorRevisionKey, GeneratorRevision);
         Debug.Log("[GoblinAssetFactory] Generated 3 Goblin tent hut meshes, palette, material, prefabs, and GoblinBiomeConfig.");
     }
 
@@ -406,6 +433,7 @@ public static class GoblinAssetFactory
         AddGrassClump(m, new Vector3(-1.32f, 0.0f, -0.45f), -110f, 0.85f, 23, Paint.Leaf, Paint.LeafLight);
         AddGrassClump(m, new Vector3(0.85f, 0.0f, -1.25f), 145f, 0.90f, 24, Paint.Leaf, Paint.LeafLight);
 
+        AddOverlappingCanvasPanels(m, 1.44f, 2.95f);
         return m.ToMesh();
     }
 
@@ -576,6 +604,7 @@ public static class GoblinAssetFactory
         AddGrassClump(m, new Vector3(-1.68f, 0.0f, -0.15f), -95f, 0.90f, 43, Paint.Leaf, Paint.LeafLight);
         AddGrassClump(m, new Vector3(1.65f, 0.0f, -0.82f), 115f, 0.90f, 44, Paint.Leaf, Paint.LeafLight);
 
+        AddOverlappingCanvasPanels(m, 1.74f, 2.74f);
         return m.ToMesh();
     }
 
@@ -741,12 +770,73 @@ public static class GoblinAssetFactory
         AddGrassClump(m, new Vector3(-1.74f, 0.0f, 0.25f), -85f, 0.80f, 63, Paint.Leaf, Paint.LeafLight);
         AddGrassClump(m, new Vector3(1.74f, 0.0f, 0.15f), 90f, 0.80f, 64, Paint.Leaf, Paint.LeafLight);
 
+        AddOverlappingCanvasPanels(m, 1.52f, 2.86f);
         return m.ToMesh();
     }
 
     // =========================================================================
     // SHARED GEOMETRY HELPERS
     // =========================================================================
+    // Raised cloth flaps overlap the main shell, with a visible folded edge and
+    // a second color so the tent reads as layered fabric instead of a flat cone.
+    private static void AddOverlappingCanvasPanels(HutMesh m, float baseRadius, float peakY)
+    {
+        AddCanvasPanel(m, baseRadius, peakY, 48f, 126f, Paint.CanvasWarm);
+        AddCanvasPanel(m, baseRadius, peakY, 234f, 312f, Paint.CanvasRose);
+    }
+
+    private static void AddCanvasPanel(HutMesh m, float baseRadius, float peakY,
+        float startDeg, float endDeg, Paint paint)
+    {
+        const int across = 4;
+        float[] heights = { 0.58f, 1.02f, 1.62f, 2.12f };
+        Vector3[,] outer = new Vector3[heights.Length, across + 1];
+        Vector3[,] inner = new Vector3[heights.Length, across + 1];
+        for (int row = 0; row < heights.Length; row++)
+        {
+            float y = Mathf.Min(heights[row], peakY - 0.18f);
+            float t = y / peakY;
+            float radius = Mathf.Lerp(baseRadius, 0.18f, t) + 0.055f;
+            for (int col = 0; col <= across; col++)
+            {
+                float angle = Mathf.Lerp(startDeg, endDeg, col / (float)across) * Mathf.Deg2Rad;
+                float scallop = row == 0 ? 0.06f * Mathf.Sin(col * Mathf.PI) : 0f;
+                float r = radius + scallop;
+                outer[row, col] = new Vector3(Mathf.Sin(angle) * (r + 0.025f), y, Mathf.Cos(angle) * (r + 0.025f));
+                // Extend the lining well into the body shell so the flap intersects it
+                // instead of hovering beside it when the low-poly profiles differ.
+                float innerRadius = Mathf.Max(0.04f, r - 0.24f);
+                inner[row, col] = new Vector3(Mathf.Sin(angle) * innerRadius, y - 0.012f,
+                    Mathf.Cos(angle) * innerRadius);
+            }
+        }
+
+        for (int row = 0; row < heights.Length - 1; row++)
+        for (int col = 0; col < across; col++)
+        {
+            Vector3 a = outer[row, col], b = outer[row, col + 1];
+            Vector3 c = outer[row + 1, col + 1], d = outer[row + 1, col];
+            Vector3 outward = new Vector3((a.x + b.x + c.x + d.x) * 0.25f, 0.25f,
+                (a.z + b.z + c.z + d.z) * 0.25f).normalized;
+            Paint panelColor = (col == 1 && row > 0) ? Paint.CanvasOrange : paint;
+            m.Quad(a, b, c, d, outward, panelColor);
+            m.Quad(inner[row, col], inner[row + 1, col], inner[row + 1, col + 1], inner[row, col + 1],
+                -outward, Paint.CanvasRust);
+            if (row == 0)
+                m.Quad(inner[row, col], inner[row, col + 1], outer[row, col + 1], outer[row, col],
+                    Vector3.down, Paint.CanvasRust);
+        }
+
+        // Sewn side returns close the flap edges and tie the raised layer back into the shell.
+        for (int row = 0; row < heights.Length - 1; row++)
+        {
+            m.Quad(inner[row, 0], outer[row, 0], outer[row + 1, 0], inner[row + 1, 0],
+                new Vector3(-1f, 0f, 0f), Paint.CanvasRust);
+            m.Quad(inner[row, across], inner[row + 1, across], outer[row + 1, across], outer[row, across],
+                new Vector3(1f, 0f, 0f), Paint.CanvasRust);
+        }
+    }
+
     private static void AddDirtPad(HutMesh m, float rx, float rz, float frontExtend, int segs, Paint paint)
     {
         const float topY = 0.035f;
@@ -891,6 +981,22 @@ public static class GoblinAssetFactory
                 triangles.Add(first);
                 triangles.Add(first + (reverse ? i + 1 : i));
                 triangles.Add(first + (reverse ? i : i + 1));
+            }
+
+            // Keep a separate vertex set for back faces. Sharing vertices makes
+            // RecalculateNormals average opposing faces into zero length normals,
+            // which renders URP Lit surfaces black.
+            int backFirst = vertices.Count;
+            foreach (Vector3 point in perimeter)
+            {
+                vertices.Add(point);
+                uvs.Add(uv);
+            }
+            for (int i = 1; i < perimeter.Length - 1; i++)
+            {
+                triangles.Add(backFirst);
+                triangles.Add(backFirst + (reverse ? i : i + 1));
+                triangles.Add(backFirst + (reverse ? i + 1 : i));
             }
         }
 

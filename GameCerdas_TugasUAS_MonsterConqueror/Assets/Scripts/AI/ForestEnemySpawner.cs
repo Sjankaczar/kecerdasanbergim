@@ -26,7 +26,8 @@ namespace MonsterConqueror.AI
             GameObject mediumMonster = null,
             Collider ground = null,
             int smallMonsterCount = 1,
-            int mediumMonsterCount = 1)
+            int mediumMonsterCount = 1,
+            List<AreaSpawnCandidate> areaSpawnCandidates = null)
         {
             bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
             bool spawnLoveBomb = loveBombCells != null && loveBombCells.Count > 0 &&
@@ -105,6 +106,7 @@ namespace MonsterConqueror.AI
                     smallMonsterCount, mediumMonsterCount, tileSize, roamRadius, perceptionRange, perceptionAngle, ground);
             }
 
+            List<SafeSpawnZone> safeSpawnZones = CreateAreaSpawnZones(areaSpawnCandidates, parent, tileSize);
             GameObject player = FindPlayer();
             if (player == null && playerPrefab != null && packCenters.Count > 0)
                 player = Object.Instantiate(playerPrefab);
@@ -126,8 +128,16 @@ namespace MonsterConqueror.AI
                 }
 
                 SetupPlayerController(player);
+                SafeSpawnZone spawnZone = safeSpawnZones.Count > 0
+                    ? FindNearestSpawnZone(safeSpawnZones, player.transform.position)
+                    : SafeSpawnZone.Create(player.transform.position, parent);
+                if (spawnZone == null)
+                    spawnZone = SafeSpawnZone.Create(player.transform.position, parent);
+                player.GetComponent<PlayerRespawnController>().SetSpawn(spawnZone);
                 foreach (EnemyPerception perception in root.GetComponentsInChildren<EnemyPerception>())
                     perception.SetTarget(player.transform);
+                foreach (EnemyHealthBar healthBar in root.GetComponentsInChildren<EnemyHealthBar>())
+                    healthBar.SetPlayerTarget(player.transform);
 
                 Camera mainCamera = Camera.main;
                 if (mainCamera == null)
@@ -146,6 +156,35 @@ namespace MonsterConqueror.AI
             }
 
             Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan; Player ditempatkan dekat pack pertama jika tersedia.");
+        }
+
+        private static List<SafeSpawnZone> CreateAreaSpawnZones(List<AreaSpawnCandidate> candidates, Transform parent, float tileSize)
+        {
+            List<SafeSpawnZone> zones = new List<SafeSpawnZone>();
+            if (candidates == null) return zones;
+            foreach (AreaSpawnCandidate candidate in candidates)
+            {
+                float sampleDistance = Mathf.Max(2f, tileSize * 4f);
+                if (!NavMesh.SamplePosition(candidate.Position, out NavMeshHit hit, sampleDistance, NavMesh.AllAreas))
+                {
+                    Debug.LogWarning($"ForestEnemySpawner: area {candidate.AreaId + 1} tidak memiliki NavMesh spawn yang valid.");
+                    continue;
+                }
+                zones.Add(SafeSpawnZone.Create(hit.position, parent, candidate.AreaId));
+            }
+            return zones;
+        }
+
+        private static SafeSpawnZone FindNearestSpawnZone(List<SafeSpawnZone> zones, Vector3 position)
+        {
+            SafeSpawnZone nearestZone = null;
+            float nearestDistance = float.MaxValue;
+            foreach (SafeSpawnZone zone in zones)
+            {
+                float distance = (zone.SpawnPoint - position).sqrMagnitude;
+                if (distance < nearestDistance) { nearestDistance = distance; nearestZone = zone; }
+            }
+            return nearestZone;
         }
 
         private static int SpawnLoveBombMonsters(List<Vector3> cells, Transform root, GameObject smallMonster,
@@ -242,6 +281,14 @@ namespace MonsterConqueror.AI
             agent.angularSpeed = 360f;
             agent.stoppingDistance = 0.25f;
             agent.autoBraking = true;
+            CapsuleCollider combatCollider = enemy.AddComponent<CapsuleCollider>();
+            combatCollider.height = Mathf.Max(height, 0.8f);
+            combatCollider.radius = Mathf.Clamp(height * 0.22f, 0.2f, 0.45f);
+            combatCollider.center = Vector3.up * combatCollider.height * 0.5f;
+            CombatantHealth health = enemy.AddComponent<CombatantHealth>();
+            health.Configure(Mathf.RoundToInt(height < 1.1f ? 45 : 75), Mathf.RoundToInt(height < 1.1f ? 1 : 3));
+            enemy.AddComponent<MonsterConqueror.UI.EnemyHealthBar>().Configure(height);
+            enemy.AddComponent<EnemyCombatAI>();
             if (visual != null && legName != null)
                 enemy.AddComponent<LoveBombMonsterGait>().Configure(visual, legName, ground, agent);
 
@@ -387,6 +434,26 @@ namespace MonsterConqueror.AI
 
             if (player.GetComponent<SimplePlayerController>() == null)
                 player.AddComponent<SimplePlayerController>();
+
+            if (player.GetComponent<CombatantHealth>() == null)
+                player.AddComponent<CombatantHealth>();
+            PlayerRuntimeStats stats = player.GetComponent<PlayerRuntimeStats>();
+            if (stats == null) stats = player.AddComponent<PlayerRuntimeStats>();
+            player.GetComponent<CombatantHealth>().Configure(stats.MaxHp, stats.Defense);
+            if (player.GetComponent<PlayerActionController>() == null)
+                player.AddComponent<PlayerActionController>();
+            if (player.GetComponent<PlayerInteractionController>() == null)
+                player.AddComponent<PlayerInteractionController>();
+            if (player.GetComponent<PlayerCommandInput>() == null)
+                player.AddComponent<PlayerCommandInput>();
+            if (player.GetComponent<PlayerRespawnController>() == null)
+                player.AddComponent<PlayerRespawnController>();
+            if (player.GetComponent<DeveloperProgressState>() == null)
+                player.AddComponent<DeveloperProgressState>();
+            if (player.GetComponent<MonsterConqueror.UI.PlayerCombatHUD>() == null)
+                player.AddComponent<MonsterConqueror.UI.PlayerCombatHUD>();
+            if (player.GetComponent<MonsterConqueror.UI.PauseMenu>() == null)
+                player.AddComponent<MonsterConqueror.UI.PauseMenu>();
 
             PlayerExperience experience = player.GetComponent<PlayerExperience>();
             if (experience == null)

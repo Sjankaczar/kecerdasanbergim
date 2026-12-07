@@ -40,5 +40,13 @@ namespace MonsterConqueror.AI
             CurrentExperience = (int)total;
             ExperienceChanged?.Invoke(this);
         }
+
+        public void SetProgress(int level, int experience)
+        {
+            Level = Mathf.Max(1, level);
+            ExperienceToNextLevel = Mathf.Max(1, startingXpToNextLevel + (Level - 1) * xpGrowthPerLevel);
+            CurrentExperience = Mathf.Clamp(experience, 0, ExperienceToNextLevel - 1);
+            ExperienceChanged?.Invoke(this);
+        }
     }
 }

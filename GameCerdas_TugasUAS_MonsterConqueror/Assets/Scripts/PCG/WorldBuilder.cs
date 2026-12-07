@@ -98,7 +98,8 @@ namespace MonsterConqueror.PCG
                         {
                             float fitScale = Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
                             float jitter = 1f + Mathf.Lerp(-goblinBiome.scaleVariation, goblinBiome.scaleVariation, (float)placementRandom.NextDouble());
-                            buildingObj.transform.localScale *= fitScale * jitter;
+                            buildingObj.transform.localScale *= fitScale * jitter * goblinBiome.buildingScaleMultiplier;
+                            AddAutoBuildingCollider(buildingObj);
                             buildingObj.name = $"{villagePrefab.name}_{b + 1}";
                         }
                         else
@@ -144,7 +145,9 @@ namespace MonsterConqueror.PCG
                         GameObject postBuilding = Object.Instantiate(postPrefab, worldPos, postRot, opGroup.transform);
                         if (useGoblinOutpost)
                         {
-                            postBuilding.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+                            postBuilding.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f)
+                                * goblinBiome.buildingScaleMultiplier;
+                            AddAutoBuildingCollider(postBuilding);
                             postBuilding.name = $"Goblin_Outpost_{postPrefab.name}";
                         }
                         else
@@ -206,6 +209,28 @@ namespace MonsterConqueror.PCG
                     float yEast = HeightmapGenerator.GetInterpolatedHeight(heightmap, width - 2f, z);
                     Object.Instantiate(fencePrefab, new Vector3((width - 2f) * tileSize, yEast, z * tileSize), Quaternion.Euler(0, 90, 0), boundaryRoot.transform);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Adds non-convex mesh colliders using the tent's actual render meshes,
+        /// preserving their surface topology. MeshColliders follow the mesh
+        /// transforms and scale with the building instance.
+        /// </summary>
+        private static void AddAutoBuildingCollider(GameObject building)
+        {
+            MeshFilter[] meshFilters = building.GetComponentsInChildren<MeshFilter>();
+            foreach (MeshFilter meshFilter in meshFilters)
+            {
+                if (meshFilter == null || meshFilter.sharedMesh == null)
+                    continue;
+
+                MeshCollider collider = meshFilter.GetComponent<MeshCollider>();
+                if (collider == null)
+                    collider = meshFilter.gameObject.AddComponent<MeshCollider>();
+
+                collider.sharedMesh = meshFilter.sharedMesh;
+                collider.convex = false;
             }
         }
     }

@@ -636,7 +636,7 @@ item yang tidak memiliki kegunaan dalam gameplay.
 -   Companion command menu.
 -   Companion status.
 -   Resource counter.
--   Victory atau Game Over screen.
+-   Tidak ada layar Victory maupun Game Over; kondisi selesai dicatat sebagai achievement tersembunyi.
 
 ## 14.2 Prinsip UI
 
