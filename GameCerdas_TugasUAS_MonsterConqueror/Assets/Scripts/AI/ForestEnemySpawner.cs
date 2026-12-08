@@ -27,12 +27,23 @@ namespace MonsterConqueror.AI
             Collider ground = null,
             int smallMonsterCount = 1,
             int mediumMonsterCount = 1,
-            List<AreaSpawnCandidate> areaSpawnCandidates = null)
+            List<AreaSpawnCandidate> areaSpawnCandidates = null,
+            List<Vector3> fungiCells = null,
+            GameObject smallFungi = null,
+            int smallFungiCount = 0,
+            GameObject mediumFungi = null,
+            int mediumFungiCount = 0,
+            GameObject bossFungi = null,
+            int bossFungiCount = 0,
+            int seed = 0)
         {
             bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
             bool spawnLoveBomb = loveBombCells != null && loveBombCells.Count > 0 &&
                 ((smallMonster != null && smallMonsterCount > 0) || (mediumMonster != null && mediumMonsterCount > 0));
-            if (!spawnForestPacks && !spawnLoveBomb)
+            bool spawnFungi = fungiCells != null && fungiCells.Count > 0 &&
+                ((smallFungi != null && smallFungiCount > 0) || (mediumFungi != null && mediumFungiCount > 0) ||
+                 (bossFungi != null && bossFungiCount > 0));
+            if (!spawnForestPacks && !spawnLoveBomb && !spawnFungi)
             {
                 Debug.LogWarning("Forest enemy tidak dibuat: sel hutan kosong atau jumlah pack 0.");
                 return;
@@ -106,6 +117,13 @@ namespace MonsterConqueror.AI
                     smallMonsterCount, mediumMonsterCount, tileSize, roamRadius, perceptionRange, perceptionAngle, ground);
             }
 
+            if (spawnFungi)
+            {
+                spawned += SpawnFungiMonsters(fungiCells, root.transform, smallFungi, smallFungiCount,
+                    mediumFungi, mediumFungiCount, bossFungi, bossFungiCount, tileSize, roamRadius,
+                    perceptionRange, perceptionAngle, ground, seed);
+            }
+
             List<SafeSpawnZone> safeSpawnZones = CreateAreaSpawnZones(areaSpawnCandidates, parent, tileSize);
             GameObject player = FindPlayer();
             if (player == null && playerPrefab != null && packCenters.Count > 0)
@@ -155,7 +173,7 @@ namespace MonsterConqueror.AI
                 Debug.LogWarning("ForestEnemySpawner: objek Player tidak ditemukan dan Player Prefab belum diisi.");
             }
 
-            Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan; Player ditempatkan dekat pack pertama jika tersedia.");
+            Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan dan biome; Player ditempatkan dekat pack pertama jika tersedia.");
         }
 
         private static List<SafeSpawnZone> CreateAreaSpawnZones(List<AreaSpawnCandidate> candidates, Transform parent, float tileSize)
@@ -232,9 +250,77 @@ namespace MonsterConqueror.AI
             return smallSpawned + mediumSpawned;
         }
 
+        private static int SpawnFungiMonsters(List<Vector3> cells, Transform root,
+            GameObject smallPrefab, int smallCount, GameObject mediumPrefab, int mediumCount,
+            GameObject bossPrefab, int bossCount, float tileSize, float roamRadius,
+            float perceptionRange, float perceptionAngle, Collider ground, int seed)
+        {
+            smallCount = smallPrefab != null ? Mathf.Max(0, smallCount) : 0;
+            mediumCount = mediumPrefab != null ? Mathf.Max(0, mediumCount) : 0;
+            bossCount = bossPrefab != null ? Mathf.Clamp(bossCount, 0, 1) : 0;
+
+            var shuffled = new List<Vector3>(cells);
+            var cellSet = new HashSet<Vector2Int>();
+            foreach (Vector3 cell in cells) cellSet.Add(ToCell(cell, tileSize));
+            var random = new System.Random(seed ^ 0x2D41A7);
+            for (int i = shuffled.Count - 1; i > 0; i--)
+            {
+                int other = random.Next(i + 1);
+                (shuffled[i], shuffled[other]) = (shuffled[other], shuffled[i]);
+            }
+
+            var occupied = new List<Vector3>();
+            foreach (NavMeshAgent agent in root.GetComponentsInChildren<NavMeshAgent>())
+                occupied.Add(agent.transform.position);
+
+            Transform group = new GameObject("Fungal_Enemies").transform;
+            group.SetParent(root, false);
+            int spawned = 0;
+            // Place the boss first so the area can still get its signature encounter if space is tight.
+            spawned += SpawnFungiVariant(shuffled, cellSet, occupied, group, bossPrefab, bossCount,
+                tileSize, roamRadius, perceptionRange * 1.2f, perceptionAngle, ground,
+                "Fungi_Boss", 3.2f, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
+            spawned += SpawnFungiVariant(shuffled, cellSet, occupied, group, mediumPrefab, mediumCount,
+                tileSize, roamRadius * 0.85f, perceptionRange, perceptionAngle, ground,
+                "Fungi_Medium", 1.75f, 125, 2, 12, 1.5f, 70, 1.45f, 2.15f, 4f, random);
+            spawned += SpawnFungiVariant(shuffled, cellSet, occupied, group, smallPrefab, smallCount,
+                tileSize, roamRadius * 0.7f, perceptionRange * 0.8f, perceptionAngle, ground,
+                "Fungi_Small", 1f, 45, 0, 6, 1.2f, 25, 1.75f, 2.6f, 2.8f, random);
+            return spawned;
+        }
+
+        private static int SpawnFungiVariant(List<Vector3> shuffled, HashSet<Vector2Int> cellSet,
+            List<Vector3> occupied, Transform group, GameObject prefab, int count, float tileSize,
+            float roamRadius, float perceptionRange, float perceptionAngle, Collider ground,
+            string namePrefix, float height, int health, int defense, int damage, float cooldown,
+            int reward, float patrolSpeed, float chaseSpeed, float minimumSpacing, System.Random random)
+        {
+            if (prefab == null || count <= 0) return 0;
+            int spawned = 0;
+            for (int i = 0; i < shuffled.Count && spawned < count; i++)
+            {
+                if (!TrySampleForestPosition(shuffled[i], tileSize, cellSet, out NavMeshHit hit))
+                    continue;
+                float spacing = minimumSpacing + (float)random.NextDouble() * 1.25f;
+                if (occupied.Exists(position => HorizontalDistance(position, hit.position) < spacing))
+                    continue;
+
+                Vector3 position = hit.position;
+                CreateEnemy($"{namePrefix}_{spawned + 1}", group, position, position,
+                    roamRadius, perceptionRange, perceptionAngle, prefab, height, null, ground,
+                    health, defense, damage, cooldown, reward, patrolSpeed, chaseSpeed);
+                occupied.Add(position);
+                spawned++;
+            }
+            return spawned;
+        }
+
         private static void CreateEnemy(string name, Transform parent, Vector3 position, Vector3 center,
             float roamRadius, float perceptionRange, float perceptionAngle, GameObject prefab = null,
-            float height = 1f, string legName = null, Collider ground = null)
+            float height = 1f, string legName = null, Collider ground = null,
+            int configuredHealth = -1, int configuredDefense = -1, int configuredDamage = 8,
+            float configuredCooldown = 1.4f, int configuredReward = 25,
+            float patrolSpeed = 1.8f, float chaseSpeed = 2f)
         {
             GameObject enemy = new GameObject(name);
             enemy.transform.SetParent(parent, false);
@@ -286,16 +372,19 @@ namespace MonsterConqueror.AI
             combatCollider.radius = Mathf.Clamp(height * 0.22f, 0.2f, 0.45f);
             combatCollider.center = Vector3.up * combatCollider.height * 0.5f;
             CombatantHealth health = enemy.AddComponent<CombatantHealth>();
-            health.Configure(Mathf.RoundToInt(height < 1.1f ? 45 : 75), Mathf.RoundToInt(height < 1.1f ? 1 : 3));
+            int resolvedHealth = configuredHealth > 0 ? configuredHealth : Mathf.RoundToInt(height < 1.1f ? 45 : 75);
+            int resolvedDefense = configuredDefense >= 0 ? configuredDefense : Mathf.RoundToInt(height < 1.1f ? 1 : 3);
+            health.Configure(resolvedHealth, resolvedDefense);
             enemy.AddComponent<MonsterConqueror.UI.EnemyHealthBar>().Configure(height);
-            enemy.AddComponent<EnemyCombatAI>();
+            enemy.AddComponent<EnemyCombatAI>().Configure(configuredDamage, configuredReward, configuredCooldown,
+                height > 2.5f ? 2.6f : height > 1.4f ? 1.9f : 1.5f);
             if (visual != null && legName != null)
                 enemy.AddComponent<LoveBombMonsterGait>().Configure(visual, legName, ground, agent);
 
             EnemyPerception perception = enemy.AddComponent<EnemyPerception>();
             perception.Configure(perceptionRange, perceptionAngle);
             ForestEnemyFSM fsm = enemy.AddComponent<ForestEnemyFSM>();
-            fsm.Configure(center, roamRadius);
+            fsm.Configure(center, roamRadius, patrolSpeed, chaseSpeed);
         }
 
         private static GameObject FindPlayer()

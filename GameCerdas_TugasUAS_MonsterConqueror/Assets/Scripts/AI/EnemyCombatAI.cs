@@ -14,6 +14,13 @@ namespace MonsterConqueror.AI
         private Transform target;
         private NavMeshAgent agent;
         private float nextAttack;
+        public void Configure(int damage, int reward, float cooldown, float range)
+        {
+            attackDamage = Mathf.Max(1, damage);
+            experienceReward = Mathf.Max(0, reward);
+            attackCooldown = Mathf.Max(0.1f, cooldown);
+            attackRange = Mathf.Max(0.1f, range);
+        }
         private void Awake() { agent = GetComponent<NavMeshAgent>(); }
         private void Start()
         {

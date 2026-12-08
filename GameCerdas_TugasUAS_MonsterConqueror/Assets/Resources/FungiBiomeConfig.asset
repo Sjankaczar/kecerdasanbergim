@@ -50,6 +50,12 @@ MonoBehaviour:
   - {fileID: 7693619830268825681, guid: 0c86fd903abb36048876ee5cdac1e91f, type: 3}
   - {fileID: 3360492890820980911, guid: 347142c49fe85254bb517da2630462c6, type: 3}
   - {fileID: 6316677715541199032, guid: 8f4c1e791d29d08458096fe151571593, type: 3}
+  smallEnemy: {fileID: 4234053764502639131, guid: fced0c7346aeeb541aea53176b0b4468, type: 3}
+  smallEnemyCount: 5
+  mediumEnemy: {fileID: 2190634700142070807, guid: a0255e9c375352c47844dada3aa0a4c9, type: 3}
+  mediumEnemyCount: 3
+  bossEnemy: {fileID: 7854024403729096212, guid: 0a6287c260ac32744a8a23276c395aba, type: 3}
+  bossEnemyCount: 1
   giantMushroomChance: 0.12
   clusterChance: 0.24
   rockChance: 0.055

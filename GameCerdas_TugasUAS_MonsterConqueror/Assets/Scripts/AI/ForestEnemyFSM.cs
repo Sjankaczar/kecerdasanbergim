@@ -26,10 +26,12 @@ namespace MonsterConqueror.AI
         private Vector3 lastPosition;
         private Vector3 lastSeenPosition;
 
-        public void Configure(Vector3 center, float radius)
+        public void Configure(Vector3 center, float radius, float patrol = 1.8f, float chase = 2f)
         {
             packCenter = center;
             roamRadius = Mathf.Max(1f, radius);
+            patrolSpeed = Mathf.Max(0.1f, patrol);
+            chaseSpeed = Mathf.Max(0.1f, chase);
         }
 
         private void Awake()

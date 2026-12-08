@@ -29,6 +29,14 @@ namespace MonsterConqueror.PCG
         public GameObject[] lanterns;
         public GameObject[] props;
 
+        [Header("Fungal Enemies")]
+        public GameObject smallEnemy;
+        [Min(0)] public int smallEnemyCount = 5;
+        public GameObject mediumEnemy;
+        [Min(0)] public int mediumEnemyCount = 3;
+        public GameObject bossEnemy;
+        [Min(0)] public int bossEnemyCount = 1;
+
         [Header("Placement")]
         [Range(0f, 1f)] public float giantMushroomChance = 0.12f;
         [Range(0f, 1f)] public float clusterChance = 0.24f;

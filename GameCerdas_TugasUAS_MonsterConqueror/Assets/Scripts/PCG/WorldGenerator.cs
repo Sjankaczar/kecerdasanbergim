@@ -323,7 +323,9 @@ namespace MonsterConqueror.PCG
             if (navMeshSurface != null)
             {
                 List<Vector3> forestSpawnPoints = new List<Vector3>();
+                List<Vector3> genericForestSpawnPoints = new List<Vector3>();
                 List<Vector3> loveBombSpawnPoints = new List<Vector3>();
+                List<Vector3> fungiSpawnPoints = new List<Vector3>();
                 foreach (Vector2Int cell in features.forestCells)
                 {
                     if (features.blockedForestSpawnCells.Contains(cell))
@@ -333,10 +335,15 @@ namespace MonsterConqueror.PCG
                     forestSpawnPoints.Add(point);
                     if (useLoveBombBiome && partition.areaMap[cell.x, cell.y] == loveBombAreaId)
                         loveBombSpawnPoints.Add(point);
+                    else if (fungiBiome != null && fungiBiome.enabled && partition.areaMap[cell.x, cell.y] == fungiBiome.territoryAreaId)
+                        fungiSpawnPoints.Add(point);
+                    else
+                        genericForestSpawnPoints.Add(point);
                 }
                 List<AreaSpawnCandidate> areaSpawnCandidates = BuildAreaSpawnCandidates(
                     partition.areaMap, forestSpawnPoints, config.tileSize);
-                generationRoutine = StartCoroutine(BakeNavMeshRoutine(forestSpawnPoints, loveBombSpawnPoints,
+                generationRoutine = StartCoroutine(BakeNavMeshRoutine(genericForestSpawnPoints, loveBombSpawnPoints,
+                    fungiSpawnPoints,
                     terrain.GetComponent<Collider>(), areaSpawnCandidates));
             }
         }
@@ -420,6 +427,7 @@ namespace MonsterConqueror.PCG
         }
 
         private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints, List<Vector3> loveBombSpawnPoints,
+            List<Vector3> fungiSpawnPoints,
             Collider ground, List<AreaSpawnCandidate> areaSpawnCandidates)
         {
             yield return null;
@@ -445,7 +453,15 @@ namespace MonsterConqueror.PCG
                     ground,
                     loveBombBiome != null ? loveBombBiome.smallMonsterCount : 0,
                     loveBombBiome != null ? loveBombBiome.mediumMonsterCount : 0,
-                    areaSpawnCandidates
+                    areaSpawnCandidates,
+                    fungiSpawnPoints,
+                    fungiBiome != null ? fungiBiome.smallEnemy : null,
+                    fungiBiome != null ? fungiBiome.smallEnemyCount : 0,
+                    fungiBiome != null ? fungiBiome.mediumEnemy : null,
+                    fungiBiome != null ? fungiBiome.mediumEnemyCount : 0,
+                    fungiBiome != null ? fungiBiome.bossEnemy : null,
+                    fungiBiome != null ? fungiBiome.bossEnemyCount : 0,
+                    currentSeed
                 );
                 BindMapPlayer();
             }

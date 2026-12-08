@@ -40,6 +40,20 @@ Lima material bersama ada di `Assets/Art/Biomes/Fungi/Materials/`. Pengaturan wa
 densitas, jarak minimum, toleransi lereng, serta area target disimpan pada
 `Assets/Resources/FungiBiomeConfig.asset`, yang dicari runtime oleh `WorldGenerator`.
 
+## Enemy Fungi
+
+Tiga prefab enemy dibuat di `Assets/Prefabs/Biomes/Fungi/Enemies/` berdasarkan referensi konsep:
+
+- `FungiEnemy_Sporeling`: kecil dan relatif imut; 5 spawn, 45 HP, damage 6.
+- `FungiEnemy_Capmauler`: sedang, bertanduk dan menyerang dengan gigitan; 3 spawn, 125 HP, damage 12.
+- `FungiBoss_MyceliumWarden`: boss ungu terbesar dengan mahkota jamur dan sulur; maksimal 1 spawn, 520 HP, damage 20.
+
+Semua prefab memakai health bar, NavMesh patrol/chase, melee AI, dan reward EXP. Factory
+`Assets/Editor/FungiEnemyAssetFactory.cs` membuat prefab dan materialnya lewat menu **Monster
+Conqueror > Fungi > Generate Enemy Prefabs**. Model saat ini adalah blockout low-poly dari mesh
+primitive Unity, supaya ukuran dan siluet bisa langsung diuji; mesh sculpt khusus, rig, serta animasi
+belum dibuat.
+
 ## Mengubah konfigurasi
 
 Pilih `FungiBiomeConfig.asset` di Unity Inspector:
