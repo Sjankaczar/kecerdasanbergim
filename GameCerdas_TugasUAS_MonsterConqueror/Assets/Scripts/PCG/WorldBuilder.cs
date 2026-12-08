@@ -20,7 +20,8 @@ namespace MonsterConqueror.PCG
             FungiBiomeConfig fungiBiome,
             LoveBombBiomeConfig loveBombBiome,
             Transform parent,
-            GoblinBiomeConfig goblinBiome = null)
+            GoblinBiomeConfig goblinBiome = null,
+            int[,] areaMap = null)
         {
             float tileSize = config.tileSize;
             int width = heightmap.GetLength(0);
@@ -31,6 +32,7 @@ namespace MonsterConqueror.PCG
             // 1. INSTANSIASI BANGUNAN DESA
             // ==========================================
             GameObject cottagePrefab = loveBombBiome != null ? loveBombBiome.cottagePrefab : null;
+            GameObject roseFencePrefab = loveBombBiome != null ? loveBombBiome.fencePrefab : null;
             bool hasGoblinTents = goblinBiome != null && goblinBiome.enabled &&
                 goblinBiome.villageTents != null && goblinBiome.villageTents.Length > 0;
             if (buildingPrefab != null || cottagePrefab != null || hasGoblinTents)
@@ -115,7 +117,7 @@ namespace MonsterConqueror.PCG
             // ==========================================
             bool hasGoblinOutpostTents = goblinBiome != null && goblinBiome.enabled &&
                 goblinBiome.outpostTents != null && goblinBiome.outpostTents.Length > 0;
-            if (buildingPrefab != null || fencePrefab != null || hasGoblinOutpostTents)
+            if (buildingPrefab != null || fencePrefab != null || roseFencePrefab != null || hasGoblinOutpostTents)
             {
                 GameObject outpostsRoot = new GameObject("Outposts");
                 outpostsRoot.transform.SetParent(parent, false);
@@ -157,7 +159,9 @@ namespace MonsterConqueror.PCG
                     }
 
                     // Tembok pagar di sekeliling posko
-                    if (fencePrefab != null)
+                    bool useRoseFence = roseFencePrefab != null && op.areaId == loveBombBiome.territoryAreaId;
+                    GameObject outpostFencePrefab = useRoseFence ? roseFencePrefab : fencePrefab;
+                    if (outpostFencePrefab != null)
                     {
                         for (int f = 0; f < op.fencePositions.Count; f++)
                         {
@@ -169,8 +173,14 @@ namespace MonsterConqueror.PCG
                             Vector3 fenceWorldPos = new Vector3(fx, fy, fz);
                             Quaternion fenceRot = op.fenceRotations[f];
 
-                            GameObject fenceObj = Object.Instantiate(fencePrefab, fenceWorldPos, fenceRot, opGroup.transform);
-                            fenceObj.name = $"Outpost_Fence_{f + 1}";
+                            GameObject fenceObj = Object.Instantiate(outpostFencePrefab, fenceWorldPos, fenceRot, opGroup.transform);
+                            if (useRoseFence)
+                            {
+                                Vector3 scale = fenceObj.transform.localScale;
+                                scale.x *= 1.5f;
+                                fenceObj.transform.localScale = scale;
+                            }
+                            fenceObj.name = useRoseFence ? $"Love_Bomb_Outpost_Fence_{f + 1}" : $"Outpost_Fence_{f + 1}";
                         }
                     }
                 }
@@ -179,35 +189,45 @@ namespace MonsterConqueror.PCG
             // ==========================================
             // 3. PAGAR KELILING BATAS DUNIA (BORDER FENCE)
             // ==========================================
-            if (config.spawnBoundaryFence && fencePrefab != null)
+            if (config.spawnBoundaryFence && (fencePrefab != null || roseFencePrefab != null))
             {
                 GameObject boundaryRoot = new GameObject("World_Boundary_Fences");
                 boundaryRoot.transform.SetParent(parent, false);
 
-                float step = 2f; // Jarak antar segmen pagar (sesuai panjang pagar)
+                const int step = 2; // Jarak antar titik tengah pagar dalam satuan grid.
 
                 // Batas Selatan (Z = 1) & Utara (Z = height - 2)
-                for (float x = 1; x < width - 1; x += step)
+                for (int x = 1; x < width - 1; x += step)
                 {
-                    // Selatan
-                    float ySouth = HeightmapGenerator.GetInterpolatedHeight(heightmap, x, 1f);
-                    Object.Instantiate(fencePrefab, new Vector3(x * tileSize, ySouth, 1f * tileSize), Quaternion.identity, boundaryRoot.transform);
-
-                    // Utara
-                    float yNorth = HeightmapGenerator.GetInterpolatedHeight(heightmap, x, height - 2f);
-                    Object.Instantiate(fencePrefab, new Vector3(x * tileSize, yNorth, (height - 2f) * tileSize), Quaternion.identity, boundaryRoot.transform);
+                    PlaceBoundaryFence(x, 1, 0f, 0f);
+                    PlaceBoundaryFence(x, height - 2, 0f, 180f);
                 }
 
                 // Batas Barat (X = 1) & Timur (X = width - 2)
-                for (float z = 1; z < height - 1; z += step)
+                for (int z = 1; z < height - 1; z += step)
                 {
-                    // Barat
-                    float yWest = HeightmapGenerator.GetInterpolatedHeight(heightmap, 1f, z);
-                    Object.Instantiate(fencePrefab, new Vector3(1f * tileSize, yWest, z * tileSize), Quaternion.Euler(0, 90, 0), boundaryRoot.transform);
+                    PlaceBoundaryFence(1, z, 90f, 90f);
+                    PlaceBoundaryFence(width - 2, z, 90f, -90f);
+                }
 
-                    // Timur
-                    float yEast = HeightmapGenerator.GetInterpolatedHeight(heightmap, width - 2f, z);
-                    Object.Instantiate(fencePrefab, new Vector3((width - 2f) * tileSize, yEast, z * tileSize), Quaternion.Euler(0, 90, 0), boundaryRoot.transform);
+                void PlaceBoundaryFence(int x, int z, float standardAngle, float roseAngle)
+                {
+                    bool useRoseFence = roseFencePrefab != null && areaMap != null &&
+                        areaMap[x, z] == loveBombBiome.territoryAreaId;
+                    GameObject prefab = useRoseFence ? roseFencePrefab : fencePrefab;
+                    if (prefab == null)
+                        return;
+
+                    float y = HeightmapGenerator.GetInterpolatedHeight(heightmap, x, z);
+                    var position = new Vector3(x * tileSize, y, z * tileSize);
+                    Quaternion rotation = Quaternion.Euler(0f, useRoseFence ? roseAngle : standardAngle, 0f);
+                    GameObject fence = Object.Instantiate(prefab, position, rotation, boundaryRoot.transform);
+                    if (useRoseFence)
+                    {
+                        Vector3 scale = fence.transform.localScale;
+                        scale.x *= step * tileSize / 2f;
+                        fence.transform.localScale = scale;
+                    }
                 }
             }
         }

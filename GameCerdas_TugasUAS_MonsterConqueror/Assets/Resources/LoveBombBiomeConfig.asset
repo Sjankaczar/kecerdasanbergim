@@ -18,6 +18,7 @@ MonoBehaviour:
   treeScale: 1.12
   treePrefab: {fileID: 5614414163136807299, guid: 3bef35cae624c8f4b8aec3be1ddf2353, type: 3}
   cottagePrefab: {fileID: 33954864656580601, guid: ca0cc3693a8b0534db80ecc2fb6267d4, type: 3}
+  fencePrefab: {fileID: 3016720930512305298, guid: 5e8486d69bc052d41acca7c25aa474bd, type: 3}
   baseGrassPrefab: {fileID: 203264663342731564, guid: 174f5ed8529fa6e4c9ececa7187742ea, type: 3}
   tallGrassPrefab: {fileID: 853634884011068373, guid: 08bcb42cc4111824285a5d4e68fa2a05, type: 3}
   smallLeafPrefab: {fileID: 1290880864511668928, guid: ea5181235f13e904b847b85794b54949, type: 3}

@@ -19,10 +19,7 @@ namespace MonsterConqueror.AI
 
         private CharacterController controller;
         private Transform viewTransform;
-        private PlayerCameraFollow viewFollow;
         private float verticalVelocity;
-        private Vector3 movementForward;
-        private bool wasMoving;
 
         private void Awake()
         {
@@ -49,17 +46,8 @@ namespace MonsterConqueror.AI
 
             Vector2 input = ReadMoveInput();
             bool moving = input.sqrMagnitude > 0.001f;
-            if (viewFollow == null && viewTransform != null)
-                viewFollow = viewTransform.GetComponent<PlayerCameraFollow>();
-
-            // Follow manual orbit, then keep the last heading while the camera recenters.
-            if (moving && (!wasMoving || (viewFollow != null && viewFollow.IsOrbiting)))
-            {
-                Vector3 forward = viewTransform != null ? viewTransform.forward : Vector3.forward;
-                movementForward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
-            }
-            wasMoving = moving;
-
+            Vector3 forward = viewTransform != null ? viewTransform.forward : Vector3.forward;
+            Vector3 movementForward = Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
             Vector3 right = Vector3.Cross(Vector3.up, movementForward);
             Vector3 movement = right * input.x + movementForward * input.y;
             movement = Vector3.ClampMagnitude(movement, 1f);
@@ -83,11 +71,6 @@ namespace MonsterConqueror.AI
 
             if (movement.sqrMagnitude > 0.01f)
                 transform.forward = movement.normalized;
-        }
-
-        private void OnDisable()
-        {
-            wasMoving = false;
         }
 
         private static Vector2 ReadMoveInput()

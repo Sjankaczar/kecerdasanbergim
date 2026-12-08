@@ -11,6 +11,7 @@ namespace MonsterConqueror.PCG
         [Min(0.1f)] public float treeScale = 1.12f;
         public GameObject treePrefab;
         public GameObject cottagePrefab;
+        public GameObject fencePrefab;
         public GameObject baseGrassPrefab;
         public GameObject tallGrassPrefab;
         public GameObject smallLeafPrefab;

@@ -15,33 +15,30 @@ namespace MonsterConqueror.AI
         [SerializeField, Min(0.1f)] private float minDistance = 3f;
         [SerializeField, Min(0.1f)] private float maxDistance = 12f;
         [SerializeField, Min(0f)] private float lookHeight = 1.2f;
-        [SerializeField, Range(5f, 80f)] private float pitch = 22f;
+        [SerializeField, Range(8f, 65f)] private float pitch = 26f;
         [SerializeField, Min(0f)] private float positionFollowRate = 9f;
-        [SerializeField, Min(0.01f)] private float automaticTurnSmoothTime = 0.72f;
-        [SerializeField, Min(1f)] private float automaticTurnMaxSpeed = 75f;
-        [SerializeField, Min(0f)] private float releaseHoldTime = 0.85f;
-        [SerializeField, Min(0f)] private float orbitSensitivity = 0.11f;
-        [SerializeField, Min(1f)] private float orbitMaxSpeed = 110f;
-        [SerializeField, Min(0f)] private float zoomSensitivity = 1.5f;
+        [SerializeField, Min(0f)] private float orbitSensitivity = 0.075f;
+        [SerializeField, Min(1f)] private float orbitMaxSpeed = 85f;
+        [SerializeField, Min(0f)] private float zoomSensitivity = 0.8f;
         [SerializeField] private LayerMask collisionMask = ~0;
-        [SerializeField, Min(0f)] private float collisionPadding = 0.2f;
+        [SerializeField, Min(0.01f)] private float collisionRadius = 0.24f;
 
+        private readonly RaycastHit[] collisionHits = new RaycastHit[16];
         private float yaw;
-        private float yawVelocity;
         private float orbitYaw;
         private float displayedPitch;
         private float displayedDistance;
-        private float recenterAt;
+        private float boomDistance;
         private Vector3 smoothedLookPoint;
         private bool initialized;
         private bool orbitHeld;
         private bool capturedCursor;
         private CursorLockMode previousCursorLock;
 
-        public bool IsOrbiting => isActiveAndEnabled && orbitHeld;
-
         public void SetTarget(Transform newTarget)
         {
+            if (target == newTarget)
+                return;
             target = newTarget;
             initialized = false;
         }
@@ -63,12 +60,11 @@ namespace MonsterConqueror.AI
             Vector3 lookPoint = target.position + Vector3.up * lookHeight;
             if (!initialized)
             {
-                yaw = target.eulerAngles.y;
-                yawVelocity = 0f;
+                yaw = transform.eulerAngles.y;
                 orbitYaw = yaw;
                 displayedPitch = pitch;
                 displayedDistance = distance;
-                recenterAt = Time.time;
+                boomDistance = distance;
                 smoothedLookPoint = lookPoint;
                 initialized = true;
             }
@@ -80,14 +76,7 @@ namespace MonsterConqueror.AI
                 return;
 
             float orbitBlend = 1f - Mathf.Exp(-12f * dt);
-            if (orbitHeld || Time.time < recenterAt)
-                yaw = Mathf.MoveTowardsAngle(yaw, Mathf.LerpAngle(yaw, orbitYaw, orbitBlend), orbitMaxSpeed * dt);
-            else
-            {
-                float nextYaw = Mathf.SmoothDampAngle(yaw, target.eulerAngles.y, ref yawVelocity,
-                    automaticTurnSmoothTime, automaticTurnMaxSpeed, dt);
-                yaw = Mathf.MoveTowardsAngle(yaw, nextYaw, automaticTurnMaxSpeed * dt);
-            }
+            yaw = Mathf.MoveTowardsAngle(yaw, Mathf.LerpAngle(yaw, orbitYaw, orbitBlend), orbitMaxSpeed * dt);
 
             displayedPitch = Mathf.MoveTowards(displayedPitch, Mathf.Lerp(displayedPitch, pitch, orbitBlend),
                 orbitMaxSpeed * dt);
@@ -97,23 +86,35 @@ namespace MonsterConqueror.AI
             smoothedLookPoint = Vector3.Lerp(smoothedLookPoint, lookPoint, followBlend);
             smoothedLookPoint.y = height;
             Quaternion orbitRotation = Quaternion.Euler(displayedPitch, yaw, 0f);
-            Vector3 desiredPosition = smoothedLookPoint + orbitRotation * (Vector3.back * displayedDistance);
-            Vector3 castDirection = desiredPosition - smoothedLookPoint;
-            float castDistance = castDirection.magnitude;
-            if (castDistance > 0.001f)
-            {
-                castDirection /= castDistance;
-                RaycastHit[] hits = Physics.RaycastAll(smoothedLookPoint, castDirection, castDistance,
-                    collisionMask, QueryTriggerInteraction.Ignore);
-                float nearest = castDistance;
-                foreach (RaycastHit hit in hits)
-                {
-                    if (target != null && (hit.transform == target || hit.transform.IsChildOf(target))) continue;
-                    nearest = Mathf.Min(nearest, hit.distance - collisionPadding);
-                }
-                desiredPosition = smoothedLookPoint + castDirection * Mathf.Max(0.15f, nearest);
-            }
+            Vector3 castDirection = orbitRotation * Vector3.back;
+            float clearDistance = FindClearDistance(smoothedLookPoint, castDirection, displayedDistance);
+            boomDistance = Mathf.Min(clearDistance, Mathf.Lerp(boomDistance, displayedDistance, 1f - Mathf.Exp(-3f * dt)));
+            Vector3 desiredPosition = smoothedLookPoint + castDirection * boomDistance;
             transform.SetPositionAndRotation(desiredPosition, orbitRotation);
+        }
+
+        private float FindClearDistance(Vector3 origin, Vector3 direction, float desiredDistance)
+        {
+            int count = Physics.SphereCastNonAlloc(origin, collisionRadius, direction, collisionHits,
+                desiredDistance, collisionMask, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = collisionHits;
+            if (count == collisionHits.Length)
+            {
+                hits = Physics.SphereCastAll(origin, collisionRadius, direction, desiredDistance,
+                    collisionMask, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+
+            float nearest = desiredDistance;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hits[i];
+                Transform obstacle = hit.collider.transform;
+                if (obstacle == target || obstacle.IsChildOf(target))
+                    continue;
+                nearest = Mathf.Min(nearest, hit.distance);
+            }
+            return Mathf.Max(0.05f, nearest);
         }
 
         private void ReadOrbitInput()
@@ -123,7 +124,6 @@ namespace MonsterConqueror.AI
             if (held && !orbitHeld)
             {
                 orbitYaw = yaw;
-                yawVelocity = 0f;
                 SetCursorCaptured(true);
             }
             else if (!held && orbitHeld)
@@ -132,12 +132,13 @@ namespace MonsterConqueror.AI
             }
             else if (held)
             {
-                orbitYaw = Mathf.Repeat(orbitYaw + mouseDelta.x * orbitSensitivity, 360f);
+                float yawDelta = Mathf.DeltaAngle(yaw, orbitYaw) + mouseDelta.x * orbitSensitivity;
+                orbitYaw = Mathf.Repeat(yaw + Mathf.Clamp(yawDelta, -24f, 24f), 360f);
                 pitch = Mathf.Clamp(pitch - mouseDelta.y * orbitSensitivity, 8f, 65f);
             }
             orbitHeld = held;
 
-            if (Mathf.Abs(scroll) > 0.001f)
+            if (Application.isFocused && Mathf.Abs(scroll) > 0.001f)
                 distance = Mathf.Clamp(distance - scroll * zoomSensitivity, minDistance, maxDistance);
         }
 
@@ -195,9 +196,6 @@ namespace MonsterConqueror.AI
 
         private void EndOrbit()
         {
-            orbitYaw = yaw;
-            pitch = displayedPitch;
-            recenterAt = Time.time + releaseHoldTime;
             orbitHeld = false;
             SetCursorCaptured(false);
         }

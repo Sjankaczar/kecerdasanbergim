@@ -279,7 +279,8 @@ namespace MonsterConqueror.PCG
                 fungiBiome,
                 useLoveBombBiome ? loveBombBiome : null,
                 levelRoot,
-                goblinBiome
+                goblinBiome,
+                partition.areaMap
             );
 
             FungiBiomeBuilder.Build(
