@@ -1,0 +1,3 @@
+# Use Python 3.10.1–3.10.12 (3.10.12 recommended) for ML-Agents 1.1.0.
+torch==2.8.0
+mlagents==1.1.0
