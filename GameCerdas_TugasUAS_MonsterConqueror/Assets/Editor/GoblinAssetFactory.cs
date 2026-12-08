@@ -164,8 +164,14 @@ public static class GoblinAssetFactory
         config.chieftainHouse = importedTent != null ? importedTent : stoneBasePrefab;
         config.scaleVariation = 0.1f;
         config.buildingScaleMultiplier = 5f;
-        config.treePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-            "Assets/Prefabs/Biomes/Goblin/Nature/Goblin_Tree_01_Broadleaf.prefab");
+        config.treePrefabs = new[]
+        {
+            AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Prefabs/Biomes/Goblin/Nature/20261208090933_7a5cd58c/ced942f938d7109ba9b21fba1669851c.obj"),
+            AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Prefabs/Biomes/Goblin/Nature/20261208093704_f5b097ad/bd2a082eed35df8eb27cb060fdc001dd.obj")
+        };
+        config.treeScale = 3.6f;
 
         EditorUtility.SetDirty(config);
         AssetDatabase.SaveAssets();

@@ -16,9 +16,12 @@ namespace MonsterConqueror.PCG
         public GameObject[] outpostTents;
 
         [Header("Forest Prefabs")]
-        public GameObject treePrefab;
+        public GameObject[] treePrefabs;
         [Min(0.1f)] public float treeScale = 1f;
         [Min(0f)] public float treeSpacing = 7f;
+
+        [Header("Goblin Enemies")]
+        public GameObject[] enemyPrefabs;
 
         [Header("Placement")]
         [Min(0.1f)] public float buildingScaleMultiplier = 5f;
@@ -29,7 +32,7 @@ namespace MonsterConqueror.PCG
         {
             if (!enabled || areas == null || features == null || heights == null || world == null || parent == null)
                 return;
-            if (treePrefab == null)
+            if (treePrefabs == null || treePrefabs.Length == 0 || treePrefabs[0] == null)
             {
                 Debug.LogWarning("[GoblinBiomeConfig] Tree prefab is not assigned; Goblin forest was skipped.");
                 return;
@@ -43,26 +46,17 @@ namespace MonsterConqueror.PCG
             float minSpacing = treeSpacing / tile;
             float minSpacingSqr = minSpacing * minSpacing;
             const int targetTreeCount = 20;
-            List<Vector2Int> forestCells = new List<Vector2Int>(features.forestCells);
-            Shuffle(forestCells, random);
-            int placedCount = PlaceTreeCandidates(forestCells, areas, features, heights, world, root,
+            // Scatter across the full Goblin territory instead of filling only forest patches.
+            List<Vector2Int> territoryCells = new List<Vector2Int>();
+            for (int z = 1; z < areas.GetLength(1) - 1; z++)
+                for (int x = 1; x < areas.GetLength(0) - 1; x++)
+                    if (areas[x, z] == territoryAreaId)
+                        territoryCells.Add(new Vector2Int(x, z));
+            Shuffle(territoryCells, random);
+            int placedCount = PlaceTreeCandidates(territoryCells, areas, features, heights, world, root,
                 random, placed, minSpacing, minSpacingSqr, targetTreeCount);
 
-            // The world forest mask can be empty or miss this territory for some seeds.
-            // Fill from Goblin territory cells so the biome always gets visible trees.
-            if (placedCount < targetTreeCount)
-            {
-                List<Vector2Int> territoryCells = new List<Vector2Int>();
-                for (int z = 1; z < areas.GetLength(1) - 1; z++)
-                    for (int x = 1; x < areas.GetLength(0) - 1; x++)
-                        if (areas[x, z] == territoryAreaId)
-                            territoryCells.Add(new Vector2Int(x, z));
-                Shuffle(territoryCells, random);
-                placedCount = PlaceTreeCandidates(territoryCells, areas, features, heights, world, root,
-                    random, placed, minSpacing, minSpacingSqr, targetTreeCount, placedCount);
-            }
-
-            Debug.Log($"[GoblinBiomeConfig] Placed {placedCount} Goblin trees in area {territoryAreaId + 1}.");
+            Debug.Log($"[GoblinBiomeConfig] Placed {placedCount} Goblin trees across territory {territoryAreaId + 1}.");
         }
 
         private int PlaceTreeCandidates(List<Vector2Int> cells, int[,] areas, WorldFeatures features,
@@ -90,7 +84,7 @@ namespace MonsterConqueror.PCG
                 float y = HeightmapGenerator.GetInterpolatedHeight(heights, cell.x, cell.y);
                 Vector3 position = new Vector3(cell.x * tile, y - 0.05f, cell.y * tile);
                 Quaternion rotation = Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f);
-                GameObject tree = Instantiate(treePrefab, position, rotation, root);
+                GameObject tree = Instantiate(treePrefabs[random.Next(treePrefabs.Length)], position, rotation, root);
                 tree.transform.localScale *= treeScale * Mathf.Lerp(0.92f, 1.08f, (float)random.NextDouble());
                 tree.name = $"Goblin_Tree_{count + 1:00}";
                 placed.Add(grid);

@@ -70,7 +70,6 @@ namespace MonsterConqueror.PCG
 
         private Transform levelRoot;
         private Coroutine generationRoutine;
-        private SeedDisplayUI seedDisplay;
         private WorldMapUI worldMap;
 
         private void Awake()
@@ -178,8 +177,6 @@ namespace MonsterConqueror.PCG
             currentSeed = config.seed;
             Random.InitState(currentSeed);
             System.Random prng = new System.Random(currentSeed);
-
-            UpdateSeedDisplay();
 
             // 2. Siapkan root container
             GameObject rootObj = new GameObject("LevelRoot");
@@ -390,20 +387,6 @@ namespace MonsterConqueror.PCG
             return result;
         }
 
-        private void UpdateSeedDisplay()
-        {
-            if (seedDisplay == null)
-            {
-                seedDisplay = FindAnyObjectByType<SeedDisplayUI>();
-                if (seedDisplay == null)
-                {
-                    seedDisplay = SeedDisplayUI.CreateInstance();
-                }
-            }
-
-            seedDisplay.SetSeed(currentSeed);
-        }
-
         public void ClearWorld()
         {
             if (levelRoot != null)
@@ -462,7 +445,8 @@ namespace MonsterConqueror.PCG
                     fungiBiome != null ? fungiBiome.mediumEnemyCount : 0,
                     fungiBiome != null ? fungiBiome.bossEnemy : null,
                     fungiBiome != null ? fungiBiome.bossEnemyCount : 0,
-                    currentSeed
+                    currentSeed,
+                    goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null
                 );
                 BindMapPlayer();
             }

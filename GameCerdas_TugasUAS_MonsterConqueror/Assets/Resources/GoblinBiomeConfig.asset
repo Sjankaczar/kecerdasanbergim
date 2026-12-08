@@ -19,8 +19,13 @@ MonoBehaviour:
   chieftainHouse: {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
   outpostTents:
   - {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
-  treePrefab: {fileID: 88300338051401748, guid: 12e706c4ca40b414482cc97c81908374, type: 3}
-  treeScale: 1
+  treePrefabs:
+  - {fileID: 919132149155446097, guid: f0dde6a58e2062e4086d52733cfe542c, type: 3}
+  - {fileID: 919132149155446097, guid: 38c7c71bb9a7b2642b0bbd52b6e6cc14, type: 3}
+  enemyPrefabs:
+  - {fileID: 919132149155446097, guid: bd7802ca69171154fa937a0750d1e224, type: 3}
+  - {fileID: 919132149155446097, guid: ac265495e436b084689a5baf97a3d1ed, type: 3}
+  treeScale: 3.6
   treeSpacing: 7
   buildingScaleMultiplier: 5
   scaleVariation: 0.1

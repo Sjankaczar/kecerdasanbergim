@@ -35,7 +35,8 @@ namespace MonsterConqueror.AI
             int mediumFungiCount = 0,
             GameObject bossFungi = null,
             int bossFungiCount = 0,
-            int seed = 0)
+            int seed = 0,
+            GameObject[] goblinEnemyPrefabs = null)
         {
             bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
             bool spawnLoveBomb = loveBombCells != null && loveBombCells.Count > 0 &&
@@ -104,8 +105,9 @@ namespace MonsterConqueror.AI
                     if (!foundPosition)
                         continue;
 
-                    CreateEnemy($"ForestEnemy_{packIndex + 1}_{member + 1}", pack.transform, hit.position,
-                        center, roamRadius, perceptionRange, perceptionAngle);
+                    GameObject goblinPrefab = SelectRandomPrefab(goblinEnemyPrefabs);
+                    CreateEnemy($"GoblinEnemy_{packIndex + 1}_{member + 1}", pack.transform, hit.position,
+                        center, roamRadius, perceptionRange, perceptionAngle, goblinPrefab, 1f, null, ground);
                     memberPositions.Add(hit.position);
                     spawned++;
                 }
@@ -393,6 +395,21 @@ namespace MonsterConqueror.AI
             return player != null ? player : GameObject.Find("Player");
         }
 
+        private static GameObject SelectRandomPrefab(GameObject[] prefabs)
+        {
+            if (prefabs == null || prefabs.Length == 0)
+                return null;
+
+            int start = Random.Range(0, prefabs.Length);
+            for (int offset = 0; offset < prefabs.Length; offset++)
+            {
+                GameObject prefab = prefabs[(start + offset) % prefabs.Length];
+                if (prefab != null)
+                    return prefab;
+            }
+            return null;
+        }
+
         private static bool TryFindPackMemberPosition(
             List<Vector3> forestCells,
             HashSet<Vector2Int> forestCellSet,
@@ -539,15 +556,12 @@ namespace MonsterConqueror.AI
                 player.AddComponent<PlayerRespawnController>();
             if (player.GetComponent<DeveloperProgressState>() == null)
                 player.AddComponent<DeveloperProgressState>();
-            if (player.GetComponent<MonsterConqueror.UI.PlayerCombatHUD>() == null)
-                player.AddComponent<MonsterConqueror.UI.PlayerCombatHUD>();
+            if (player.GetComponent<PlayerExperience>() == null)
+                player.AddComponent<PlayerExperience>();
+            if (player.GetComponent<MonsterConqueror.UI.PlayerStatusHUD>() == null)
+                player.AddComponent<MonsterConqueror.UI.PlayerStatusHUD>();
             if (player.GetComponent<MonsterConqueror.UI.PauseMenu>() == null)
                 player.AddComponent<MonsterConqueror.UI.PauseMenu>();
-
-            PlayerExperience experience = player.GetComponent<PlayerExperience>();
-            if (experience == null)
-                experience = player.AddComponent<PlayerExperience>();
-            ExperienceBarUI.EnsureInstance(experience);
         }
 
         private static Material GetEnemyMaterial()
