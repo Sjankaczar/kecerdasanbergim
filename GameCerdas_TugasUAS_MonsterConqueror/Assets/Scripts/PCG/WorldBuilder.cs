@@ -82,9 +82,7 @@ namespace MonsterConqueror.PCG
                             if (towardCenter != Vector2Int.zero)
                             {
                                 angle = Mathf.Atan2(towardCenter.x, towardCenter.y) * Mathf.Rad2Deg;
-                                if (useCottage)
-                                    angle = Mathf.Round(angle / 90f) * 90f;
-                                else
+                                if (!useCottage)
                                     angle += Mathf.Lerp(-12f, 12f, (float)placementRandom.NextDouble());
                             }
                         }
@@ -93,7 +91,7 @@ namespace MonsterConqueror.PCG
                         GameObject buildingObj = Object.Instantiate(villagePrefab, worldPos, rot, vGroup.transform);
                         if (useCottage)
                         {
-                            buildingObj.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+                            buildingObj.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 6.5f);
                             buildingObj.name = $"Love_Bomb_Cottage_{b + 1}";
                         }
                         else if (useGoblinTents)
@@ -141,7 +139,15 @@ namespace MonsterConqueror.PCG
                     GameObject postPrefab = useGoblinOutpost
                         ? (goblinBiome.outpostTents[(i + Mathf.Abs(config.seed)) % goblinBiome.outpostTents.Length] ?? buildingPrefab)
                         : buildingPrefab;
-                    if (postPrefab != null)
+                    bool useLoveBombTower = loveBombBiome != null && loveBombBiome.watchtowerPrefab != null &&
+                        op.areaId == loveBombBiome.territoryAreaId;
+                    if (useLoveBombTower)
+                    {
+                        float scale = Mathf.Min(1f, config.outpostFenceRadius * tileSize / 2.5f);
+                        GameObject tower = Object.Instantiate(loveBombBiome.watchtowerPrefab, worldPos, Quaternion.identity, opGroup.transform);
+                        tower.transform.localScale *= scale;
+                    }
+                    else if (postPrefab != null)
                     {
                         Quaternion postRot = useGoblinOutpost ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
                         GameObject postBuilding = Object.Instantiate(postPrefab, worldPos, postRot, opGroup.transform);

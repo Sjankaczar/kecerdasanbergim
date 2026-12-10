@@ -16,7 +16,7 @@ namespace MonsterConqueror.PCG
             float[,] heightmap,
             Vector2[] areaSeeds,
             WorldConfig config,
-            System.Random prng)
+            System.Random prng, int loveBombAreaId = -1)
         {
             int width = areaMap.GetLength(0);
             int height = areaMap.GetLength(1);
@@ -58,7 +58,7 @@ namespace MonsterConqueror.PCG
                 village.radius = config.villageRadius;
 
                 // Tempatkan bangunan di dalam desa
-                PlaceVillageBuildings(village, areaMap, heightmap, config, prng, width, height);
+                PlaceVillageBuildings(village, areaMap, heightmap, config, prng, width, height, a == loveBombAreaId);
                 features.villages.Add(village);
             }
 
@@ -262,13 +262,14 @@ namespace MonsterConqueror.PCG
             WorldConfig config,
             System.Random prng,
             int width,
-            int height)
+            int height, bool cottageRing)
         {
             int placed = 0;
             int maxAttempts = 200;
             int attempts = 0;
 
             float r = config.villageRadius;
+            float phase = cottageRing ? (float)(prng.NextDouble() * Mathf.PI * 2.0) : 0f;
 
             while (placed < config.buildingsPerVillage && attempts < maxAttempts)
             {
@@ -276,6 +277,14 @@ namespace MonsterConqueror.PCG
 
                 float angle = (float)(prng.NextDouble() * Mathf.PI * 2.0);
                 float dist = (float)(prng.NextDouble() * (r - 2.5f) + 2.0f);
+
+                if (cottageRing)
+                {
+                    float slotAngle = 2f * Mathf.PI / Mathf.Max(1, config.buildingsPerVillage);
+                    int slot = (attempts - 1) % Mathf.Max(1, config.buildingsPerVillage);
+                    angle = phase + slot * slotAngle + (angle / (2f * Mathf.PI) - 0.5f) * slotAngle * 0.48f;
+                    dist = Mathf.Clamp(dist, r * 0.68f, r * 0.85f);
+                }
 
                 int bx = Mathf.RoundToInt(village.center.x + Mathf.Cos(angle) * dist);
                 int bz = Mathf.RoundToInt(village.center.y + Mathf.Sin(angle) * dist);

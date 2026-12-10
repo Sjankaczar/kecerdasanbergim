@@ -36,15 +36,18 @@ namespace MonsterConqueror.AI
             GameObject bossFungi = null,
             int bossFungiCount = 0,
             int seed = 0,
-            GameObject[] goblinEnemyPrefabs = null)
+            GameObject[] goblinEnemyPrefabs = null,
+            List<Vector3> loveBombVillageCells = null)
         {
             bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
             bool spawnLoveBomb = loveBombCells != null && loveBombCells.Count > 0 &&
                 ((smallMonster != null && smallMonsterCount > 0) || (mediumMonster != null && mediumMonsterCount > 0));
+            bool spawnLoveBombVillage = loveBombVillageCells != null && loveBombVillageCells.Count > 0 &&
+                (smallMonster != null || mediumMonster != null);
             bool spawnFungi = fungiCells != null && fungiCells.Count > 0 &&
                 ((smallFungi != null && smallFungiCount > 0) || (mediumFungi != null && mediumFungiCount > 0) ||
                  (bossFungi != null && bossFungiCount > 0));
-            if (!spawnForestPacks && !spawnLoveBomb && !spawnFungi)
+            if (!spawnForestPacks && !spawnLoveBomb && !spawnLoveBombVillage && !spawnFungi)
             {
                 Debug.LogWarning("Forest enemy tidak dibuat: sel hutan kosong atau jumlah pack 0.");
                 return;
@@ -117,6 +120,13 @@ namespace MonsterConqueror.AI
             {
                 spawned += SpawnLoveBombMonsters(loveBombCells, root.transform, smallMonster, mediumMonster,
                     smallMonsterCount, mediumMonsterCount, tileSize, roamRadius, perceptionRange, perceptionAngle, ground);
+            }
+
+            if (spawnLoveBombVillage)
+            {
+                spawned += SpawnLoveBombMonsters(loveBombVillageCells, root.transform, smallMonster, mediumMonster,
+                    2, 1, tileSize, Mathf.Min(roamRadius, 4f), perceptionRange, perceptionAngle, ground,
+                    "Love_Bomb_Village_Monsters");
             }
 
             if (spawnFungi)
@@ -209,7 +219,8 @@ namespace MonsterConqueror.AI
 
         private static int SpawnLoveBombMonsters(List<Vector3> cells, Transform root, GameObject smallMonster,
             GameObject mediumMonster, int smallCount, int mediumCount, float tileSize, float roamRadius,
-            float perceptionRange, float perceptionAngle, Collider ground)
+            float perceptionRange, float perceptionAngle, Collider ground,
+            string groupName = "Love_Bomb_Monsters")
         {
             smallCount = smallMonster != null ? Mathf.Max(0, smallCount) : 0;
             mediumCount = mediumMonster != null ? Mathf.Max(0, mediumCount) : 0;
@@ -227,7 +238,7 @@ namespace MonsterConqueror.AI
             foreach (NavMeshAgent agent in root.GetComponentsInChildren<NavMeshAgent>())
                 occupied.Add(agent.transform.position);
 
-            Transform group = new GameObject("Love_Bomb_Monsters").transform;
+            Transform group = new GameObject(groupName).transform;
             group.SetParent(root, false);
             int smallSpawned = 0;
             int mediumSpawned = 0;

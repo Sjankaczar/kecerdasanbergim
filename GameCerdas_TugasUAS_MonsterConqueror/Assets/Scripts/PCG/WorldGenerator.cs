@@ -72,6 +72,13 @@ namespace MonsterConqueror.PCG
         private Coroutine generationRoutine;
         private WorldMapUI worldMap;
 
+        private const float MusicVolume = 0.35f;
+        private const float MusicFadeSeconds = 0.4f;
+        private AudioSource areaMusic;
+        private AudioClip[] areaTracks;
+        private int[,] musicAreaMap;
+        private Transform musicPlayer;
+
         private void Awake()
         {
             if (fungiBiome == null)
@@ -193,13 +200,17 @@ namespace MonsterConqueror.PCG
             AreaPartitioner.PartitionResult partition = AreaPartitioner.Partition(width, height, config, prng);
 
             // 5. Penempatan Fitur (Desa, Hutan dengan Morphological Closing, Posko Proporsional)
+            int loveBombAreaId = loveBombBiome != null ? loveBombBiome.territoryAreaId : -1;
+            bool useLoveBombBiome = loveBombAreaId >= 0 &&
+                (fungiBiome == null || !fungiBiome.enabled || loveBombAreaId != fungiBiome.territoryAreaId);
             WorldFeatures features = ZonePlacer.PlaceFeatures(
                 partition.areaMap,
                 partition.areaSizes,
                 heightmap,
                 partition.seeds,
                 config,
-                prng
+                prng,
+                useLoveBombBiome ? loveBombAreaId : -1
             );
 
             // 6. Bangun Jaringan Jalan A* (Sirkuit Segitiga Antardesa + Cabang Posko + Chaikin Smoothing)
@@ -225,9 +236,6 @@ namespace MonsterConqueror.PCG
                 else cArea3 = fungiTerrain;
             }
 
-            int loveBombAreaId = loveBombBiome != null ? loveBombBiome.territoryAreaId : -1;
-            bool useLoveBombBiome = loveBombAreaId >= 0 &&
-                (fungiBiome == null || !fungiBiome.enabled || loveBombAreaId != fungiBiome.territoryAreaId);
             if (useLoveBombBiome)
             {
                 if (loveBombAreaId == 0) cArea1 = loveBombBiome.terrainColor;
@@ -262,6 +270,7 @@ namespace MonsterConqueror.PCG
                     map.transform.SetParent(transform, false);
                     worldMap = map.AddComponent<WorldMapUI>();
                 }
+                ConfigureAreaMusic(partition.areaMap);
                 worldMap.SetTerrain(terrain);
                 BindMapPlayer();
             }
@@ -340,12 +349,45 @@ namespace MonsterConqueror.PCG
                 }
                 List<AreaSpawnCandidate> areaSpawnCandidates = BuildAreaSpawnCandidates(
                     partition.areaMap, forestSpawnPoints, config.tileSize);
+                List<Vector3> villageSpawnPoints = useLoveBombBiome
+                    ? FindLoveBombVillageSpawnPoints(features, partition.areaMap, heightmap, loveBombAreaId)
+                    : null;
                 generationRoutine = StartCoroutine(BakeNavMeshRoutine(genericForestSpawnPoints, loveBombSpawnPoints,
                     fungiSpawnPoints,
-                    terrain.GetComponent<Collider>(), areaSpawnCandidates));
+                    terrain.GetComponent<Collider>(), areaSpawnCandidates, villageSpawnPoints));
             }
         }
 
+        private List<Vector3> FindLoveBombVillageSpawnPoints(WorldFeatures features, int[,] areaMap,
+            float[,] heightmap, int areaId)
+        {
+            var points = new List<Vector3>();
+            foreach (VillageData village in features.villages)
+            {
+                if (village.areaId != areaId)
+                    continue;
+
+                float outerRadius = village.radius + 1f;
+                int search = Mathf.CeilToInt(outerRadius);
+                for (int z = Mathf.Max(1, village.center.y - search);
+                    z <= Mathf.Min(areaMap.GetLength(1) - 2, village.center.y + search); z++)
+                {
+                    for (int x = Mathf.Max(1, village.center.x - search);
+                        x <= Mathf.Min(areaMap.GetLength(0) - 2, village.center.x + search); x++)
+                    {
+                        var cell = new Vector2Int(x, z);
+                        float distance = Vector2.Distance(cell, village.center);
+                        if (areaMap[x, z] != areaId || distance < village.radius * 0.6f ||
+                            distance > outerRadius || features.pathCells.Contains(cell) ||
+                            village.buildingPositions.Exists(house => Vector2.Distance(house, cell) * config.tileSize < 3.5f))
+                            continue;
+
+                        points.Add(new Vector3(x * config.tileSize, heightmap[x, z], z * config.tileSize));
+                    }
+                }
+            }
+            return points;
+        }
         private static List<AreaSpawnCandidate> BuildAreaSpawnCandidates(int[,] areaMap,
             List<Vector3> forestSpawnPoints, float tileSize)
         {
@@ -412,7 +454,7 @@ namespace MonsterConqueror.PCG
 
         private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints, List<Vector3> loveBombSpawnPoints,
             List<Vector3> fungiSpawnPoints,
-            Collider ground, List<AreaSpawnCandidate> areaSpawnCandidates)
+            Collider ground, List<AreaSpawnCandidate> areaSpawnCandidates, List<Vector3> villageSpawnPoints)
         {
             yield return null;
 
@@ -446,7 +488,8 @@ namespace MonsterConqueror.PCG
                     fungiBiome != null ? fungiBiome.bossEnemy : null,
                     fungiBiome != null ? fungiBiome.bossEnemyCount : 0,
                     currentSeed,
-                    goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null
+                    goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null,
+                    villageSpawnPoints
                 );
                 BindMapPlayer();
             }
@@ -459,7 +502,55 @@ namespace MonsterConqueror.PCG
                 return;
 
             GameObject player = GameObject.FindGameObjectWithTag("Player");
-            worldMap.SetPlayer(player != null ? player.transform : null);
+            musicPlayer = player != null ? player.transform : null;
+            worldMap.SetPlayer(musicPlayer);
+        }
+
+        private void ConfigureAreaMusic(int[,] areaMap)
+        {
+            musicAreaMap = areaMap;
+            if (areaMusic != null)
+                return;
+
+            // Music by Marllon Silva (xDeviruchi), 16-bit Fantasy & Adventure.
+            areaTracks = new[]
+            {
+                Resources.Load<AudioClip>("AreaMusic/LoveBomb"),
+                Resources.Load<AudioClip>("AreaMusic/Goblin"),
+                Resources.Load<AudioClip>("AreaMusic/FungalWildlands")
+            };
+
+            areaMusic = gameObject.AddComponent<AudioSource>();
+            areaMusic.playOnAwake = false;
+            areaMusic.loop = true;
+            areaMusic.spatialBlend = 0f;
+            areaMusic.volume = 0f;
+        }
+
+        private void LateUpdate()
+        {
+            if (areaMusic == null || musicPlayer == null || levelRoot == null)
+                return;
+
+            Vector3 position = levelRoot.InverseTransformPoint(musicPlayer.position);
+            int x = Mathf.Clamp(Mathf.RoundToInt(position.x / config.tileSize), 0, musicAreaMap.GetLength(0) - 1);
+            int z = Mathf.Clamp(Mathf.RoundToInt(position.z / config.tileSize), 0, musicAreaMap.GetLength(1) - 1);
+            AudioClip nextTrack = areaTracks[musicAreaMap[x, z]];
+            float volumeStep = MusicVolume * Time.unscaledDeltaTime / MusicFadeSeconds;
+
+            if (areaMusic.clip != nextTrack)
+            {
+                areaMusic.volume = Mathf.MoveTowards(areaMusic.volume, 0f, volumeStep);
+                if (areaMusic.volume > 0f)
+                    return;
+
+                areaMusic.Stop();
+                areaMusic.clip = nextTrack;
+                if (nextTrack != null)
+                    areaMusic.Play();
+            }
+
+            areaMusic.volume = Mathf.MoveTowards(areaMusic.volume, MusicVolume, volumeStep);
         }
     }
 }
