@@ -65,6 +65,9 @@ GameCerdas_Praktikum03_Steering/Assets/TextMesh Pro/
 # Folder tooling Command Code
 .commandcode/
 
+# Folder referensi desain UI
+UIdesign/
+
 # Arsip sumber asset yang isinya sudah diekstrak
 *.zip
 *.zip.meta

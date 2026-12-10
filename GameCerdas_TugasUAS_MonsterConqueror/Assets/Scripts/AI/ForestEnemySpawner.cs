@@ -37,7 +37,9 @@ namespace MonsterConqueror.AI
             int bossFungiCount = 0,
             int seed = 0,
             GameObject[] goblinEnemyPrefabs = null,
-            List<Vector3> loveBombVillageCells = null)
+            List<Vector3> loveBombVillageCells = null,
+            GameObject goblinBoss = null,
+            Vector3 goblinBossPosition = default)
         {
             bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
             bool spawnLoveBomb = loveBombCells != null && loveBombCells.Count > 0 &&
@@ -47,7 +49,8 @@ namespace MonsterConqueror.AI
             bool spawnFungi = fungiCells != null && fungiCells.Count > 0 &&
                 ((smallFungi != null && smallFungiCount > 0) || (mediumFungi != null && mediumFungiCount > 0) ||
                  (bossFungi != null && bossFungiCount > 0));
-            if (!spawnForestPacks && !spawnLoveBomb && !spawnLoveBombVillage && !spawnFungi)
+            bool spawnGoblinBoss = goblinBoss != null;
+            if (!spawnForestPacks && !spawnLoveBomb && !spawnLoveBombVillage && !spawnFungi && !spawnGoblinBoss)
             {
                 Debug.LogWarning("Forest enemy tidak dibuat: sel hutan kosong atau jumlah pack 0.");
                 return;
@@ -134,6 +137,12 @@ namespace MonsterConqueror.AI
                 spawned += SpawnFungiMonsters(fungiCells, root.transform, smallFungi, smallFungiCount,
                     mediumFungi, mediumFungiCount, bossFungi, bossFungiCount, tileSize, roamRadius,
                     perceptionRange, perceptionAngle, ground, seed);
+            }
+
+            if (spawnGoblinBoss)
+            {
+                spawned += SpawnGoblinBoss(root.transform, goblinBoss, goblinBossPosition, tileSize,
+                    roamRadius, perceptionRange, perceptionAngle, ground);
             }
 
             List<SafeSpawnZone> safeSpawnZones = CreateAreaSpawnZones(areaSpawnCandidates, parent, tileSize);
@@ -326,6 +335,29 @@ namespace MonsterConqueror.AI
                 spawned++;
             }
             return spawned;
+        }
+
+        // Boss goblin sengaja tidak memakai TrySampleForestPosition: posisinya di tengah
+        // kawasan perumahan (desa) area goblin, bukan di sel hutan. Jumlahnya dipaku 1.
+        private static int SpawnGoblinBoss(Transform root, GameObject prefab, Vector3 position, float tileSize,
+            float roamRadius, float perceptionRange, float perceptionAngle, Collider ground)
+        {
+            if (prefab == null) return 0;
+
+            float sampleRadius = Mathf.Max(2f, tileSize * 3f);
+            if (!NavMesh.SamplePosition(position, out NavMeshHit hit, sampleRadius, NavMesh.AllAreas))
+            {
+                Debug.LogWarning("ForestEnemySpawner: titik tengah desa goblin tidak berada di NavMesh; Goblin Boss tidak dibuat.");
+                return 0;
+            }
+
+            Transform group = new GameObject("Goblin_Boss").transform;
+            group.SetParent(root, false);
+            CreateEnemy("GoblinBoss_1", group, hit.position, hit.position, Mathf.Max(2f, roamRadius * 0.6f),
+                perceptionRange * 1.2f, perceptionAngle, prefab, 2.2f, null, ground,
+                420, 5, 18, 2f, 250, 1.5f, 2.1f);
+            Debug.Log("[ForestEnemySpawner] 1 Goblin Boss dibuat di kawasan perumahan area goblin.");
+            return 1;
         }
 
         private static void CreateEnemy(string name, Transform parent, Vector3 position, Vector3 center,

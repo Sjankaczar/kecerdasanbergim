@@ -97,6 +97,7 @@ namespace MonsterConqueror.PCG
         private void Start()
         {
             EnsurePlayerCameraFollow();
+            BossHealthPanelUI.EnsureExists(transform);
             GenerateWorld();
         }
 
@@ -313,7 +314,27 @@ namespace MonsterConqueror.PCG
 
             Debug.Log($"[WorldGenerator] Sukses men-generate dunia mulus! Seed: {currentSeed} | Desa: {totalVillages} | Posko: {totalOutposts} | Garis Jalan: {features.roadPolylines.Count} | Sel Hutan (Closed): {features.forestCells.Count}");
 
-            // 11. Bake NavMesh jika ada komponen NavMeshSurface
+            // 11. Tentukan titik spawn Goblin Boss: tengah kawasan perumahan (desa) area goblin.
+            GameObject goblinBossPrefab = null;
+            Vector3 goblinBossPosition = default;
+            if (goblinBiome != null && goblinBiome.enabled)
+            {
+                goblinBossPrefab = goblinBiome.bossEnemy;
+                if (goblinBossPrefab != null)
+                {
+                    foreach (VillageData village in features.villages)
+                    {
+                        if (village.areaId != goblinBiome.territoryAreaId)
+                            continue;
+                        float bossY = HeightmapGenerator.GetInterpolatedHeight(heightmap, village.center.x, village.center.y);
+                        goblinBossPosition = new Vector3(village.center.x * config.tileSize, bossY,
+                            village.center.y * config.tileSize);
+                        break;
+                    }
+                }
+            }
+
+            // 12. Bake NavMesh jika ada komponen NavMeshSurface
             if (navMeshSurface == null)
             {
                 navMeshSurface = FindAnyObjectByType<NavMeshSurface>();
@@ -354,7 +375,8 @@ namespace MonsterConqueror.PCG
                     : null;
                 generationRoutine = StartCoroutine(BakeNavMeshRoutine(genericForestSpawnPoints, loveBombSpawnPoints,
                     fungiSpawnPoints,
-                    terrain.GetComponent<Collider>(), areaSpawnCandidates, villageSpawnPoints));
+                    terrain.GetComponent<Collider>(), areaSpawnCandidates, villageSpawnPoints,
+                    goblinBossPrefab, goblinBossPosition));
             }
         }
 
@@ -454,7 +476,8 @@ namespace MonsterConqueror.PCG
 
         private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints, List<Vector3> loveBombSpawnPoints,
             List<Vector3> fungiSpawnPoints,
-            Collider ground, List<AreaSpawnCandidate> areaSpawnCandidates, List<Vector3> villageSpawnPoints)
+            Collider ground, List<AreaSpawnCandidate> areaSpawnCandidates, List<Vector3> villageSpawnPoints,
+            GameObject goblinBossPrefab, Vector3 goblinBossPosition)
         {
             yield return null;
 
@@ -489,7 +512,9 @@ namespace MonsterConqueror.PCG
                     fungiBiome != null ? fungiBiome.bossEnemyCount : 0,
                     currentSeed,
                     goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null,
-                    villageSpawnPoints
+                    villageSpawnPoints,
+                    goblinBossPrefab,
+                    goblinBossPosition
                 );
                 BindMapPlayer();
             }
