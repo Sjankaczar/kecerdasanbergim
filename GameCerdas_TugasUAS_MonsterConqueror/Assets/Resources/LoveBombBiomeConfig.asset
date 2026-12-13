@@ -18,6 +18,15 @@ MonoBehaviour:
   treeScale: 1.12
   treePrefab: {fileID: 5614414163136807299, guid: 3bef35cae624c8f4b8aec3be1ddf2353, type: 3}
   cottagePrefab: {fileID: 33954864656580601, guid: ca0cc3693a8b0534db80ecc2fb6267d4, type: 3}
+  palace: {fileID: 6469556372505274193, guid: 782f91e9a7bfa084eaf3135eee6602cd, type: 3}
+  arena: {fileID: 374639324203389777, guid: b862937db2a7455448ad1b8fa1a4cc44, type: 3}
+  heartGate: {fileID: 7875786485863377150, guid: a87dbef4ea6a0654289288c06ac5628f, type: 3}
+  paving: {fileID: 5979265689069722914, guid: bf29a1fde4382e243b5145914d39a3d7, type: 3}
+  crystal: {fileID: 614836489780238689, guid: 2c6ffb47906bdaa49967dba4dbabda6c, type: 3}
+  fountain: {fileID: 8967870606741709567, guid: 2af62d2471113d949b943dba9b25fa98, type: 3}
+  lantern: {fileID: 8604609403647535883, guid: 8d65a174b07e00842bbd79b528c531c2, type: 3}
+  bench: {fileID: 3840484862943887802, guid: 5e0ee413dad0315489b3fd8ebad0ff51, type: 3}
+  petals: {fileID: 1083112111891412500, guid: 5d4b9a2c70ce31649ba05ea43978ce04, type: 3}
   watchtowerPrefab: {fileID: 100000, guid: 8b862a335e7c4894a21e9021205bd528, type: 3}
   fencePrefab: {fileID: 3016720930512305298, guid: 5e8486d69bc052d41acca7c25aa474bd, type: 3}
   baseGrassPrefab: {fileID: 203264663342731564, guid: 174f5ed8529fa6e4c9ececa7187742ea, type: 3}
@@ -31,3 +40,7 @@ MonoBehaviour:
   smallMonsterCount: 6
   mediumMonster: {fileID: 4522145906864225354, guid: 6e696f0b0048816498f621572f7dc620, type: 3}
   mediumMonsterCount: 4
+  guardian: {fileID: 4568467094674406191, guid: 2d4584428da7d4f48b96cc0bb5d738ae, type: 3}
+  guardianCount: 2
+  queen: {fileID: 4962367360845152946, guid: 8a97c85275cbc524a9dcdbdd03e63c81, type: 3}
+  queenCount: 1

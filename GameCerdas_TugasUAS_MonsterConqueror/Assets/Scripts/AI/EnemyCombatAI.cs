@@ -110,6 +110,7 @@ namespace MonsterConqueror.AI
                 nextAttack = Time.time + attackCooldown;
                 Vector3 face = target.position - transform.position; face.y = 0f;
                 if (face.sqrMagnitude > 0.01f) transform.forward = face.normalized;
+                GetComponentInChildren<LoveBombMonsterGait>()?.Strike();
                 if (animatorHasAttack)
                 {
                     animator.SetTrigger(AttackParameter);

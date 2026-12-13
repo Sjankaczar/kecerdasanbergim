@@ -18,7 +18,14 @@ namespace MonsterConqueror.AI
         private readonly List<LegMesh> legs = new List<LegMesh>();
         private readonly Vector3[] soles = new Vector3[2];
         private readonly Vector3[] offsets = new Vector3[2];
+        public string legName;
         private Transform visual;
+        private Vector3 restPosition;
+        private Quaternion restRotation;
+        private float height;
+        private float attack;
+        private float idlePhase;
+        private float baseY;
         private Collider ground;
         private NavMeshAgent agent;
         private float center;
@@ -28,19 +35,45 @@ namespace MonsterConqueror.AI
         private float phase;
         private float motion;
 
-        public void Configure(GameObject model, string legName, Collider terrain, NavMeshAgent navigation)
+        private void Start()
         {
-            visual = model.transform;
+            if (visual == null)
+                Configure(null, GetComponentInParent<NavMeshAgent>());
+        }
+
+        public GameObject primaryEffect, secondaryEffect;
+        private bool alternate;
+
+        public void Strike()
+        {
+            attack = 1f;
+            var effect = alternate && secondaryEffect ? secondaryEffect : primaryEffect;
+            alternate = !alternate;
+            if (effect && agent)
+                Instantiate(effect, agent.transform.position, Quaternion.identity, agent.transform.parent);
+        }
+
+        public void Configure(Collider terrain, NavMeshAgent navigation)
+        {
+            visual = transform;
             ground = terrain;
             agent = navigation;
-            stride = agent.height * 0.36f;
-            lift = agent.height * 0.09f;
-            center = visual.InverseTransformPoint(transform.position).x;
+            restPosition = visual.localPosition;
+            restRotation = visual.localRotation;
+            idlePhase = (GetEntityId().GetHashCode() % 31) * 0.2f;
+            Bounds bounds = GetComponentInChildren<Renderer>().bounds;
+            foreach (var renderer in GetComponentsInChildren<Renderer>())
+                bounds.Encapsulate(renderer.bounds);
+            height = agent ? agent.height : bounds.size.y;
+            baseY = bounds.min.y;
+            stride = Mathf.Min(height * 0.36f, 1.25f);
+            lift = stride * 0.25f;
+            center = visual.InverseTransformPoint(bounds.center).x;
             hipHeight = float.NegativeInfinity;
             Bounds[] footBounds = new Bounds[2];
             bool[] foundFoot = new bool[2];
 
-            foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>())
+            foreach (MeshFilter filter in visual.GetComponentsInChildren<MeshFilter>())
             {
                 if ((filter.name != legName && filter.name != "Sphere") ||
                     filter.sharedMesh == null || !filter.sharedMesh.isReadable)
@@ -76,8 +109,8 @@ namespace MonsterConqueror.AI
             enabled = foundFoot[0] && foundFoot[1];
             for (int side = 0; side < soles.Length; side++)
             {
-                Bounds bounds = footBounds[side];
-                soles[side] = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                Bounds foot = footBounds[side];
+                soles[side] = new Vector3(foot.center.x, foot.min.y, foot.center.z);
             }
             if (enabled)
                 UpdateFeet();
@@ -85,10 +118,32 @@ namespace MonsterConqueror.AI
 
         private void LateUpdate()
         {
-            float speed = agent.velocity.magnitude;
+            float speed = agent && agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
             motion = Mathf.MoveTowards(motion, Mathf.Clamp01(speed / 0.65f), Time.deltaTime * 6f);
             phase = Mathf.Repeat(phase + speed * Time.deltaTime / (stride * 2f), 1f);
+            attack = Mathf.MoveTowards(attack, 0f, Time.deltaTime * 3.5f);
+            float lunge = Mathf.Sin(attack * Mathf.PI);
+            float cycle = phase * 2f * Mathf.PI;
+            float breath = Mathf.Sin(Time.time * 2.7f + idlePhase);
+            float bob = Mathf.Lerp(breath * 0.008f, Mathf.Abs(Mathf.Sin(cycle)) * 0.024f, motion);
+            visual.localRotation = Quaternion.Euler(7f * lunge, 4f * motion * Mathf.Sin(cycle),
+                2f * motion * Mathf.Cos(cycle)) * restRotation;
+            visual.localPosition = restPosition;
+            if (agent)
+            {
+                Vector3 origin = agent.transform.position;
+                visual.position += Vector3.up * (Floor(origin) - origin.y);
+            }
+            visual.position += Vector3.up * (bob * height);
             UpdateFeet();
+        }
+
+        private float Floor(Vector3 point)
+        {
+            if (ground && ground.Raycast(new Ray(point + Vector3.up * height, Vector3.down),
+                out RaycastHit hit, height * 3f))
+                return hit.point.y;
+            return agent ? agent.transform.position.y : baseY;
         }
 
         private void UpdateFeet()
@@ -99,12 +154,8 @@ namespace MonsterConqueror.AI
                 float forward = (Mathf.PingPong(step * 2f, 1f) - 0.5f) * stride * motion;
                 float up = step < 0.5f ? Mathf.Sin(step * 2f * Mathf.PI) * lift * motion : 0f;
                 Vector3 rest = visual.TransformPoint(soles[side]);
-                Vector3 target = rest + transform.forward * forward;
-                float floor = transform.position.y;
-                if (ground != null && ground.Raycast(new Ray(target + Vector3.up * agent.height, Vector3.down),
-                    out RaycastHit hit, agent.height * 3f))
-                    floor = hit.point.y;
-                target.y = floor + up;
+                Vector3 target = rest + (agent ? agent.transform.forward : transform.forward) * forward;
+                target.y = Floor(target) + up;
                 offsets[side] = visual.InverseTransformVector(target - rest);
             }
 
@@ -125,7 +176,10 @@ namespace MonsterConqueror.AI
         private void OnDestroy()
         {
             foreach (LegMesh leg in legs)
-                Destroy(leg.mesh);
+            {
+                if (Application.isPlaying) Destroy(leg.mesh);
+                else DestroyImmediate(leg.mesh);
+            }
         }
     }
 }

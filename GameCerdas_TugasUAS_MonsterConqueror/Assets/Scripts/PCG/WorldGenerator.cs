@@ -522,7 +522,8 @@ namespace MonsterConqueror.PCG
                     goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null,
                     villageSpawnPoints,
                     goblinBossPrefab,
-                    goblinBossPosition
+                    goblinBossPosition,
+                    loveBombBiome
                 );
                 BindMapPlayer();
             }

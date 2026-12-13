@@ -55,5 +55,28 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: e76bd5508b3411a418c7dc4eee314aa3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 706986455894459304}
   m_SourcePrefab: {fileID: 100100000, guid: e76bd5508b3411a418c7dc4eee314aa3, type: 3}
+--- !u!1 &8382523951650499595 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: e76bd5508b3411a418c7dc4eee314aa3, type: 3}
+  m_PrefabInstance: {fileID: 8689093837686690138}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &706986455894459304
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8382523951650499595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2b0594f9a4104748a7769bd30cc8620, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterConqueror.AI.LoveBombMonsterGait
+  legName: Kaki
+  primaryEffect: {fileID: 0}
+  secondaryEffect: {fileID: 0}
