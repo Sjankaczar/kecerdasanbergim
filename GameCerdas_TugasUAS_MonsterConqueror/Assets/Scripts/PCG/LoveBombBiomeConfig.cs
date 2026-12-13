@@ -11,6 +11,7 @@ namespace MonsterConqueror.PCG
         [Min(0.1f)] public float treeScale = 1.12f;
         public GameObject treePrefab;
         public GameObject cottagePrefab;
+        public GameObject palace, arena, heartGate, paving, crystal, fountain, lantern, bench, petals;
         public GameObject watchtowerPrefab;
         public GameObject fencePrefab;
         public GameObject baseGrassPrefab;
@@ -21,6 +22,10 @@ namespace MonsterConqueror.PCG
         [Min(0)] public int smallMonsterCount = 6;
         public GameObject mediumMonster;
         [Min(0)] public int mediumMonsterCount = 4;
+        public GameObject guardian;
+        [Min(0)] public int guardianCount = 2;
+        public GameObject queen;
+        [Range(0, 1)] public int queenCount = 1;
 
         public void PlaceTrees(int[,] areas, WorldFeatures features, float[,] heights, WorldConfig world,
             int seed, Transform parent)

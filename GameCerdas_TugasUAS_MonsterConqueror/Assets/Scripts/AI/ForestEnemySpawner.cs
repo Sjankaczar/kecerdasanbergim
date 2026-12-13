@@ -37,11 +37,13 @@ namespace MonsterConqueror.AI
             int bossFungiCount = 0,
             int seed = 0,
             GameObject[] goblinEnemyPrefabs = null,
-            List<Vector3> loveBombVillageCells = null)
+            List<Vector3> loveBombVillageCells = null, PCG.LoveBombBiomeConfig loveBiome = null)
         {
             bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
-            bool spawnLoveBomb = loveBombCells != null && loveBombCells.Count > 0 &&
-                ((smallMonster != null && smallMonsterCount > 0) || (mediumMonster != null && mediumMonsterCount > 0));
+            bool spawnLoveBomb = loveBombCells != null && (loveBombCells.Count > 0 || (parent && parent.GetComponentInChildren<PCG.LoveBombCourt>())) &&
+                ((loveBiome != null && ((loveBiome.queen != null && loveBiome.queenCount > 0) ||
+                  (loveBiome.guardian != null && loveBiome.guardianCount > 0))) ||
+                 (smallMonster != null && smallMonsterCount > 0) || (mediumMonster != null && mediumMonsterCount > 0));
             bool spawnLoveBombVillage = loveBombVillageCells != null && loveBombVillageCells.Count > 0 &&
                 (smallMonster != null || mediumMonster != null);
             bool spawnFungi = fungiCells != null && fungiCells.Count > 0 &&
@@ -110,7 +112,7 @@ namespace MonsterConqueror.AI
 
                     GameObject goblinPrefab = SelectRandomPrefab(goblinEnemyPrefabs);
                     CreateEnemy($"GoblinEnemy_{packIndex + 1}_{member + 1}", pack.transform, hit.position,
-                        center, roamRadius, perceptionRange, perceptionAngle, goblinPrefab, 1f, null, ground);
+                        center, roamRadius, perceptionRange, perceptionAngle, goblinPrefab, 1f, ground);
                     memberPositions.Add(hit.position);
                     spawned++;
                 }
@@ -119,7 +121,8 @@ namespace MonsterConqueror.AI
             if (spawnLoveBomb)
             {
                 spawned += SpawnLoveBombMonsters(loveBombCells, root.transform, smallMonster, mediumMonster,
-                    smallMonsterCount, mediumMonsterCount, tileSize, roamRadius, perceptionRange, perceptionAngle, ground);
+                    smallMonsterCount, mediumMonsterCount, tileSize, roamRadius, perceptionRange, perceptionAngle, ground,
+                    biome: loveBiome, seed: seed);
             }
 
             if (spawnLoveBombVillage)
@@ -220,7 +223,7 @@ namespace MonsterConqueror.AI
         private static int SpawnLoveBombMonsters(List<Vector3> cells, Transform root, GameObject smallMonster,
             GameObject mediumMonster, int smallCount, int mediumCount, float tileSize, float roamRadius,
             float perceptionRange, float perceptionAngle, Collider ground,
-            string groupName = "Love_Bomb_Monsters")
+            string groupName = "Love_Bomb_Monsters", PCG.LoveBombBiomeConfig biome = null, int seed = 0)
         {
             smallCount = smallMonster != null ? Mathf.Max(0, smallCount) : 0;
             mediumCount = mediumMonster != null ? Mathf.Max(0, mediumCount) : 0;
@@ -240,6 +243,32 @@ namespace MonsterConqueror.AI
 
             Transform group = new GameObject(groupName).transform;
             group.SetParent(root, false);
+            int elites = 0;
+            if (biome != null)
+            {
+                var random = new System.Random(seed ^ 0x10BE);
+                var tower = root.root.GetComponentInChildren<PCG.LoveBombWatchtower>();
+                float towerHeight = tower != null && tower.TryGetComponent(out MeshRenderer roof) && roof.bounds.size.y > 0f
+                    ? roof.bounds.max.y - tower.transform.position.y : 8.3f;
+                float queenHeight = towerHeight * 0.75f;
+                var arena = root.root.GetComponentInChildren<PCG.LoveBombCourt>();
+                if (biome.queen && biome.queenCount > 0 && arena &&
+                    NavMesh.SamplePosition(arena.transform.position, out var throne, 2f, NavMesh.AllAreas))
+                {
+                    CreateEnemy("Love_Bomb_Queen_1", group, throne.position, throne.position, 3f,
+                        perceptionRange, perceptionAngle, biome.queen, queenHeight, ground,
+                        520, 6, 20, 2.1f, 300, 1.25f, 2.15f);
+                    occupied.Add(throne.position);
+                    elites++;
+                }
+                else
+                    elites += SpawnVariant(shuffled, cellSet, occupied, group, biome.queen, Mathf.Clamp(biome.queenCount, 0, 1),
+                    tileSize, roamRadius, perceptionRange, perceptionAngle, ground,
+                    "Love_Bomb_Queen", queenHeight, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
+                elites += SpawnVariant(shuffled, cellSet, occupied, group, biome.guardian, biome.guardianCount,
+                    tileSize, roamRadius, perceptionRange, perceptionAngle, ground,
+                    "Love_Bomb_Guardian", towerHeight * 0.5f, 190, 5, 14, 1.8f, 90, 1.35f, 2f, 5f, random);
+            }
             int smallSpawned = 0;
             int mediumSpawned = 0;
             foreach (Vector3 point in shuffled)
@@ -256,11 +285,11 @@ namespace MonsterConqueror.AI
                 int index = useSmall ? ++smallSpawned : ++mediumSpawned;
                 CreateEnemy($"{prefab.name}_{index}", group, hit.position, hit.position, roamRadius,
                     perceptionRange, perceptionAngle, prefab, useSmall ? 0.9f : 1.4f,
-                    useSmall ? "Kaki" : "Cylinder", ground);
+                    ground);
                 occupied.Add(hit.position);
             }
 
-            return smallSpawned + mediumSpawned;
+            return elites + smallSpawned + mediumSpawned;
         }
 
         private static int SpawnFungiMonsters(List<Vector3> cells, Transform root,
@@ -290,19 +319,19 @@ namespace MonsterConqueror.AI
             group.SetParent(root, false);
             int spawned = 0;
             // Place the boss first so the area can still get its signature encounter if space is tight.
-            spawned += SpawnFungiVariant(shuffled, cellSet, occupied, group, bossPrefab, bossCount,
+            spawned += SpawnVariant(shuffled, cellSet, occupied, group, bossPrefab, bossCount,
                 tileSize, roamRadius, perceptionRange * 1.2f, perceptionAngle, ground,
                 "Fungi_Boss", 3.2f, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
-            spawned += SpawnFungiVariant(shuffled, cellSet, occupied, group, mediumPrefab, mediumCount,
+            spawned += SpawnVariant(shuffled, cellSet, occupied, group, mediumPrefab, mediumCount,
                 tileSize, roamRadius * 0.85f, perceptionRange, perceptionAngle, ground,
                 "Fungi_Medium", 1.75f, 125, 2, 12, 1.5f, 70, 1.45f, 2.15f, 4f, random);
-            spawned += SpawnFungiVariant(shuffled, cellSet, occupied, group, smallPrefab, smallCount,
+            spawned += SpawnVariant(shuffled, cellSet, occupied, group, smallPrefab, smallCount,
                 tileSize, roamRadius * 0.7f, perceptionRange * 0.8f, perceptionAngle, ground,
                 "Fungi_Small", 1f, 45, 0, 6, 1.2f, 25, 1.75f, 2.6f, 2.8f, random);
             return spawned;
         }
 
-        private static int SpawnFungiVariant(List<Vector3> shuffled, HashSet<Vector2Int> cellSet,
+        private static int SpawnVariant(List<Vector3> shuffled, HashSet<Vector2Int> cellSet,
             List<Vector3> occupied, Transform group, GameObject prefab, int count, float tileSize,
             float roamRadius, float perceptionRange, float perceptionAngle, Collider ground,
             string namePrefix, float height, int health, int defense, int damage, float cooldown,
@@ -320,7 +349,7 @@ namespace MonsterConqueror.AI
 
                 Vector3 position = hit.position;
                 CreateEnemy($"{namePrefix}_{spawned + 1}", group, position, position,
-                    roamRadius, perceptionRange, perceptionAngle, prefab, height, null, ground,
+                    roamRadius, perceptionRange, perceptionAngle, prefab, height, ground,
                     health, defense, damage, cooldown, reward, patrolSpeed, chaseSpeed);
                 occupied.Add(position);
                 spawned++;
@@ -330,7 +359,7 @@ namespace MonsterConqueror.AI
 
         private static void CreateEnemy(string name, Transform parent, Vector3 position, Vector3 center,
             float roamRadius, float perceptionRange, float perceptionAngle, GameObject prefab = null,
-            float height = 1f, string legName = null, Collider ground = null,
+            float height = 1f, Collider ground = null,
             int configuredHealth = -1, int configuredDefense = -1, int configuredDamage = 8,
             float configuredCooldown = 1.4f, int configuredReward = 25,
             float patrolSpeed = 1.8f, float chaseSpeed = 2f)
@@ -391,8 +420,12 @@ namespace MonsterConqueror.AI
             enemy.AddComponent<MonsterConqueror.UI.EnemyHealthBar>().Configure(height);
             enemy.AddComponent<EnemyCombatAI>().Configure(configuredDamage, configuredReward, configuredCooldown,
                 height > 2.5f ? 2.6f : height > 1.4f ? 1.9f : 1.5f);
-            if (visual != null && legName != null)
-                enemy.AddComponent<LoveBombMonsterGait>().Configure(visual, legName, ground, agent);
+            if (visual != null && visual.TryGetComponent(out LoveBombMonsterGait gait))
+            {
+                agent.radius = Mathf.Clamp(height * 0.22f, 0.2f, 0.9f);
+                combatCollider.radius = agent.radius;
+                gait.Configure(ground, agent);
+            }
 
             EnemyPerception perception = enemy.AddComponent<EnemyPerception>();
             perception.Configure(perceptionRange, perceptionAngle);

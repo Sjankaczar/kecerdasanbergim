@@ -489,7 +489,7 @@ namespace MonsterConqueror.PCG
                     fungiBiome != null ? fungiBiome.bossEnemyCount : 0,
                     currentSeed,
                     goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null,
-                    villageSpawnPoints
+                    villageSpawnPoints, loveBombBiome
                 );
                 BindMapPlayer();
             }

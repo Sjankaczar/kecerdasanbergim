@@ -55,6 +55,12 @@ namespace MonsterConqueror.PCG
                     if (!useCottage && !useGoblinTents && buildingPrefab == null)
                         continue;
 
+                    if (useCottage && loveBombBiome.arena)
+                    {
+                        LoveBombCourt.Build(v, features, heightmap, config, loveBombBiome, vGroup.transform);
+                        continue;
+                    }
+
                     for (int b = 0; b < v.buildingPositions.Count; b++)
                     {
                         Vector2Int bp = v.buildingPositions[b];
