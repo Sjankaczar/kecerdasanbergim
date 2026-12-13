@@ -16,6 +16,7 @@ namespace MonsterConqueror.PCG
         public GameObject[] mushroomClusters;
         public GameObject[] rocks;
         public GameObject[] plants;
+        public GameObject[] groundCover;
 
         [Header("Settlement Prefabs")]
         public GameObject[] villageHuts;
@@ -29,6 +30,13 @@ namespace MonsterConqueror.PCG
         public GameObject[] lanterns;
         public GameObject[] props;
 
+        [Header("Village Landmarks")]
+        public GameObject arenaPaving;
+        public GameObject fountain;
+        public GameObject[] crystals;
+        public GameObject[] benches;
+        public GameObject sporeVfx;
+
         [Header("Fungal Enemies")]
         public GameObject smallEnemy;
         [Min(0)] public int smallEnemyCount = 5;
@@ -36,6 +44,8 @@ namespace MonsterConqueror.PCG
         [Min(0)] public int mediumEnemyCount = 3;
         public GameObject bossEnemy;
         [Min(0)] public int bossEnemyCount = 1;
+        public GameObject guardianEnemy;
+        [Min(0)] public int guardianEnemyCount = 2;
 
         [Header("Placement")]
         [Range(0f, 1f)] public float giantMushroomChance = 0.12f;

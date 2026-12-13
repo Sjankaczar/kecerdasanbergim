@@ -35,6 +35,8 @@ namespace MonsterConqueror.AI
             int mediumFungiCount = 0,
             GameObject bossFungi = null,
             int bossFungiCount = 0,
+            GameObject guardianFungi = null,
+            int guardianFungiCount = 0,
             int seed = 0,
             GameObject[] goblinEnemyPrefabs = null,
             List<Vector3> loveBombVillageCells = null,
@@ -51,7 +53,7 @@ namespace MonsterConqueror.AI
                 (smallMonster != null || mediumMonster != null);
             bool spawnFungi = fungiCells != null && fungiCells.Count > 0 &&
                 ((smallFungi != null && smallFungiCount > 0) || (mediumFungi != null && mediumFungiCount > 0) ||
-                 (bossFungi != null && bossFungiCount > 0));
+                 (bossFungi != null && bossFungiCount > 0) || (guardianFungi != null && guardianFungiCount > 0));
             bool spawnGoblinBoss = goblinBoss != null;
             if (!spawnForestPacks && !spawnLoveBomb && !spawnLoveBombVillage && !spawnFungi && !spawnGoblinBoss)
             {
@@ -139,7 +141,7 @@ namespace MonsterConqueror.AI
             if (spawnFungi)
             {
                 spawned += SpawnFungiMonsters(fungiCells, root.transform, smallFungi, smallFungiCount,
-                    mediumFungi, mediumFungiCount, bossFungi, bossFungiCount, tileSize, roamRadius,
+                    mediumFungi, mediumFungiCount, bossFungi, bossFungiCount, guardianFungi, guardianFungiCount, tileSize, roamRadius,
                     perceptionRange, perceptionAngle, ground, seed);
             }
 
@@ -304,12 +306,13 @@ namespace MonsterConqueror.AI
 
         private static int SpawnFungiMonsters(List<Vector3> cells, Transform root,
             GameObject smallPrefab, int smallCount, GameObject mediumPrefab, int mediumCount,
-            GameObject bossPrefab, int bossCount, float tileSize, float roamRadius,
+            GameObject bossPrefab, int bossCount, GameObject guardianPrefab, int guardianCount, float tileSize, float roamRadius,
             float perceptionRange, float perceptionAngle, Collider ground, int seed)
         {
             smallCount = smallPrefab != null ? Mathf.Max(0, smallCount) : 0;
             mediumCount = mediumPrefab != null ? Mathf.Max(0, mediumCount) : 0;
             bossCount = bossPrefab != null ? Mathf.Clamp(bossCount, 0, 1) : 0;
+            guardianCount = guardianPrefab != null ? Mathf.Max(0, guardianCount) : 0;
 
             var shuffled = new List<Vector3>(cells);
             var cellSet = new HashSet<Vector2Int>();
@@ -332,6 +335,9 @@ namespace MonsterConqueror.AI
             spawned += SpawnVariant(shuffled, cellSet, occupied, group, bossPrefab, bossCount,
                 tileSize, roamRadius, perceptionRange * 1.2f, perceptionAngle, ground,
                 "Fungi_Boss", 3.2f, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
+            spawned += SpawnVariant(shuffled, cellSet, occupied, group, guardianPrefab, guardianCount,
+                tileSize, roamRadius, perceptionRange * 1.1f, perceptionAngle, ground,
+                "Fungi_Guardian", 2.25f, 235, 5, 16, 1.9f, 130, 1.35f, 2.05f, 5.25f, random);
             spawned += SpawnVariant(shuffled, cellSet, occupied, group, mediumPrefab, mediumCount,
                 tileSize, roamRadius * 0.85f, perceptionRange, perceptionAngle, ground,
                 "Fungi_Medium", 1.75f, 125, 2, 12, 1.5f, 70, 1.45f, 2.15f, 4f, random);

@@ -25,3 +25,18 @@
 - Bog Monster, vinish.dev, https://vinish.dev/free-3d-models/
 - License: CC BY 4.0. Credit required; source file contains the creator's glTF copyright line.
 - Suggested game credit: "Bog Monster" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0. Used with changes.
+
+## FantasyMushroomHouse.glb
+
+- Fantasy Mushroom House, Mint, https://mint.gg/free-3d-models/fantasy-mushroom-house
+- License: CC0 1.0 Universal (public domain dedication; no attribution required).
+
+## AlienCrystalCluster.glb
+
+- Alien Crystal Cluster, Mint, https://mint.gg/free-3d-models/alien-crystal-cluster
+- License: CC0 1.0 Universal (public domain dedication; no attribution required).
+
+## RockBubblingFountain.glb
+
+- Rock Bubbling Fountain, Mint, https://mint.gg/free-3d-models/rock-bubbling-fountain
+- License: CC0 1.0 Universal (public domain dedication; no attribution required). Adapted as a fungal spring landmark.
