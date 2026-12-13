@@ -38,11 +38,14 @@ namespace MonsterConqueror.AI
                 return;
             }
 
-            float scale = targetHeight / bounds.size.y;
+            float scale = targetHeight * transform.lossyScale.y / bounds.size.y;
             visual.transform.localScale = Vector3.one * scale;
             bounds = GetCombinedBounds(renderers);
             Vector3 localCenter = transform.InverseTransformPoint(bounds.center);
             visual.transform.localPosition -= localCenter;
+            // Awake can run before or after the spawner applies the half-scale capsule.
+            float localHeight = bounds.size.y / transform.lossyScale.y;
+            visual.transform.localPosition += Vector3.up * ((localHeight - targetHeight) * .5f - .05f);
 
             MeshRenderer oldRenderer = GetComponent<MeshRenderer>();
             if (oldRenderer != null) oldRenderer.enabled = false;
@@ -50,9 +53,32 @@ namespace MonsterConqueror.AI
 
         private static Bounds GetCombinedBounds(Renderer[] renderers)
         {
-            Bounds bounds = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++)
-                bounds.Encapsulate(renderers[i].bounds);
+            // Imported animation bounds can include empty space below the feet.
+            var baked = new Mesh();
+            Bounds bounds = default;
+            bool first = true;
+            foreach (var renderer in renderers)
+            {
+                if (renderer is SkinnedMeshRenderer skin && skin.sharedMesh)
+                {
+                    skin.BakeMesh(baked, false);
+                    foreach (Vector3 point in baked.vertices)
+                    {
+                        // The baked vertices already contain the skin scale.
+                        Vector3 world = skin.transform.position + skin.transform.rotation * point;
+                        if (first) bounds = new Bounds(world, Vector3.zero);
+                        else bounds.Encapsulate(world);
+                        first = false;
+                    }
+                }
+                else
+                {
+                    if (first) bounds = renderer.bounds;
+                    else bounds.Encapsulate(renderer.bounds);
+                    first = false;
+                }
+            }
+            Destroy(baked);
             return bounds;
         }
     }

@@ -141,6 +141,6 @@ namespace MonsterConqueror.PCG
         public Color areaBarrierColor = new Color(0.30f, 0.92f, 1f, 1f);
 
         [Tooltip("Blokir pergerakan pemain di dinding hologram (menambahkan MeshCollider)")]
-        public bool areaBarrierBlocksMovement = false;
+        public bool areaBarrierBlocksMovement = true;
     }
 }

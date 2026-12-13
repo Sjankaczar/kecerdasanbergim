@@ -15,7 +15,21 @@ namespace MonsterConqueror.AI
         public int AttackDamage => attackDamage;
         private const string AttackStateName = "Attack";
         private static readonly int AttackParameter = Animator.StringToHash(AttackStateName);
+        public Campaign Campaign;
+        public int Area, Level;
+        private BossEncounter boss;
         private Transform target;
+        private float hitAt;
+        public Transform Victim => target;
+        public bool Threatens(Vector3 position) => boss ? boss.Threatens(position) :
+            pendingHit && hitAt - Time.time <= .6f && Vector3.Distance(position, transform.position) <= attackRange;
+
+        public void Strike()
+        {
+            GameSounds.Play(Cue.Monster);
+            GetComponentInChildren<LoveBombMonsterGait>()?.Strike();
+            if (animatorHasAttack) animator.SetTrigger(AttackParameter);
+        }
         private NavMeshAgent agent;
         private Animator animator;
         private bool animatorHasAttack;
@@ -32,11 +46,15 @@ namespace MonsterConqueror.AI
             attackRange = Mathf.Max(0.1f, range);
         }
         private void Awake() { agent = GetComponent<NavMeshAgent>(); }
-        private void Start()
+        private void OnEnable()
         {
             var health = GetComponent<CombatantHealth>();
-            if (health != null) health.Died += OnDied;
+            if (health != null) { health.Died -= OnDied; health.Died += OnDied; }
 
+        }
+        private void Start()
+        {
+            boss = GetComponent<BossEncounter>();
             animator = GetComponentInChildren<Animator>();
             animatorHasAttack = HasAttackTrigger(animator);
             damageNormalized = ResolveDamageNormalized();
@@ -78,16 +96,28 @@ namespace MonsterConqueror.AI
             PlayerExperience experience = player != null ? player.GetComponent<PlayerExperience>() : null;
             if (experience != null) experience.AddExperience(experienceReward);
             var fsm = GetComponent<ForestEnemyFSM>(); if (fsm != null) fsm.enabled = false;
-            if (agent != null) { agent.isStopped = true; agent.enabled = false; }
+            if (agent != null) { if (agent.isOnNavMesh) agent.isStopped = true; agent.enabled = false; }
             foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
-            Destroy(gameObject, 2f);
+            pendingHit = false;
+            if (TryGetComponent<BossEncounter>(out var encounter)) encounter.Defeat();
+            else Destroy(gameObject, 2f);
         }
         private void Update()
         {
             ResolvePendingHit();
 
             if (Time.timeScale <= 0f) return;
-            if (target == null) { var player = GameObject.FindGameObjectWithTag("Player"); if (player != null) target = player.transform; }
+            if (!Campaign || !Campaign.Progress || Campaign.Progress.Completed) return;
+            var player = Campaign.Progress.transform;
+            var ally = Campaign.Ally;
+            target = player;
+            if (ally && !ally.Health.IsDead && ally.gameObject.activeInHierarchy &&
+                (ally.transform.position - transform.position).sqrMagnitude <
+                (player.position - transform.position).sqrMagnitude) target = ally.transform;
+            if (target.GetComponent<CombatantHealth>().IsDead) target = null;
+            var perception = GetComponent<EnemyPerception>();
+            if (perception.Target != target) perception.SetTarget(target);
+            if (boss || pendingHit) return;
             var ownHealth = GetComponent<CombatantHealth>();
             if (target == null || (ownHealth != null && ownHealth.IsDead)) return;
             var playerHealth = target.GetComponent<CombatantHealth>();
@@ -110,15 +140,11 @@ namespace MonsterConqueror.AI
                 nextAttack = Time.time + attackCooldown;
                 Vector3 face = target.position - transform.position; face.y = 0f;
                 if (face.sqrMagnitude > 0.01f) transform.forward = face.normalized;
-                GetComponentInChildren<LoveBombMonsterGait>()?.Strike();
-                if (animatorHasAttack)
-                {
-                    animator.SetTrigger(AttackParameter);
-                    pendingHit = true;
-                    pendingHealth = playerHealth;
-                    pendingVictim = target;
-                }
-                else playerHealth.TakeDamage(attackDamage);
+                Strike();
+                pendingHit = true;
+                pendingHealth = playerHealth;
+                pendingVictim = target;
+                hitAt = Time.time + (animatorHasAttack ? Mathf.Max(.35f, damageNormalized * 2f) : .45f);
             }
         }
 
@@ -130,15 +156,14 @@ namespace MonsterConqueror.AI
                    animator.GetCurrentAnimatorStateInfo(0).IsName(AttackStateName);
         }
 
-        // Damage baru masuk ketika animasi Attack benar-benar mencapai frame damage.
         private void ResolvePendingHit()
         {
-            if (!pendingHit || animator == null) return;
-
-            AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
-            if (!state.IsName(AttackStateName)) return;
-            if (state.normalizedTime < damageNormalized) return;
-
+            if (!pendingHit || Time.timeScale == 0) return;
+            if (animatorHasAttack && animator && IsAttackPlaying())
+            {
+                if (animator.GetCurrentAnimatorStateInfo(0).normalizedTime < damageNormalized) return;
+            }
+            else if (Time.time < hitAt) return;
             pendingHit = false;
             var ownHealth = GetComponent<CombatantHealth>();
             if (ownHealth != null && ownHealth.IsDead) return;
@@ -146,7 +171,7 @@ namespace MonsterConqueror.AI
             if (pendingVictim == null) return;
             if (Vector3.Distance(transform.position, pendingVictim.position) > attackRange) return;
 
-            pendingHealth.TakeDamage(attackDamage);
+            if (!SafeSpawnZone.IsProtected(pendingVictim.position)) pendingHealth.TakeDamage(attackDamage);
         }
     }
 }

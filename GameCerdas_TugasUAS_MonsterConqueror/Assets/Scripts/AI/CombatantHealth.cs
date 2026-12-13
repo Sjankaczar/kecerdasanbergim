@@ -37,6 +37,9 @@ namespace MonsterConqueror.AI
         {
             if (IsDead || attack <= 0) return 0;
             int dealt = Mathf.Max(1, attack - defense);
+            if (TryGetComponent<Companion>(out var companion)) dealt = companion.Mitigate(dealt);
+            if (dealt == 0) return 0;
+            GameSounds.Play(Cue.Damage);
             CurrentHealth = Mathf.Max(0, CurrentHealth - dealt);
             HealthChanged?.Invoke(this);
             if (CurrentHealth == 0) { IsDead = true; Died?.Invoke(this); }

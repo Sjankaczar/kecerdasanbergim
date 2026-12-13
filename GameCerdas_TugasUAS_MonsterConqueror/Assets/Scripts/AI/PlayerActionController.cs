@@ -31,7 +31,7 @@ namespace MonsterConqueror.AI
         private void Awake() { stats = GetComponent<PlayerRuntimeStats>(); character = GetComponent<CharacterController>(); }
         private void Update()
         {
-            if (Time.timeScale <= 0f) return;
+            if (Time.timeScale <= 0f || CampaignPanel.Open) return;
             if (GetComponent<CombatantHealth>()?.IsDead == true) return;
             if (AttackPressedThisFrame() || Pressed(Key.J, 0)) Attack(false);
             if (Pressed(Key.K, 1)) Attack(true);
@@ -48,6 +48,7 @@ namespace MonsterConqueror.AI
             int damage = heavy ? Mathf.RoundToInt(stats.Attack * 1.8f) : stats.Attack;
             float attackDuration = Mathf.Max(attackCooldown, attackStartup + activeWindow + recovery) / stats.AttackSpeed;
             nextAttack = Time.time + attackDuration;
+            GameSounds.Play(Cue.Attack);
             StartCoroutine(ResolveAttack(range, damage, stats.AttackSpeed));
         }
         private IEnumerator ResolveAttack(float range, int damage, float attackSpeed)
@@ -60,7 +61,7 @@ namespace MonsterConqueror.AI
             foreach (var hit in hits)
             {
                 var health = hit.GetComponentInParent<CombatantHealth>();
-                if (health == null || health.gameObject == gameObject || health.IsDead || health.CompareTag("Player")) continue;
+                if (health == null || !health.GetComponent<EnemyCombatAI>() || health.gameObject == gameObject || health.IsDead || health.CompareTag("Player")) continue;
                 Vector3 to = health.transform.position - transform.position;
                 if (to.sqrMagnitude > range * range || Vector3.Dot(transform.forward, to.normalized) < -0.1f) continue;
                 if (to.sqrMagnitude < bestDistance) { best = health; bestDistance = to.sqrMagnitude; }

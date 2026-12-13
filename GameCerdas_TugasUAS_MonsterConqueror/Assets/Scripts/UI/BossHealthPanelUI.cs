@@ -82,7 +82,7 @@ namespace MonsterConqueror.UI
 
             CombatantHealth nearestEnemy = null;
             float nearestDistance = float.MaxValue;
-            CombatantHealth[] enemies = FindObjectsByType<CombatantHealth>(FindObjectsSortMode.None);
+            CombatantHealth[] enemies = FindObjectsByType<CombatantHealth>();
             foreach (CombatantHealth candidate in enemies)
             {
                 if (candidate == null || (candidate.IsDead && candidate != trackedEnemy) ||
@@ -274,7 +274,7 @@ namespace MonsterConqueror.UI
                 : hitsToKillPlayer <= 4 ? "DANGER"
                 : hitsToKillPlayer <= 10 ? "MEDIUM"
                 : "LOW";
-            threatLabel.text = $"THREAT: {level}";
+            threatLabel.text = $"LV {enemyAI.Level}   {level}";
             Color levelColor = level == "DANGER"
                 ? new Color(0.91f, 0.44f, 0.37f, 1f)
                 : level == "MEDIUM"
