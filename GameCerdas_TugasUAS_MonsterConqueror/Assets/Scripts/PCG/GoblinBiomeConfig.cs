@@ -23,6 +23,9 @@ namespace MonsterConqueror.PCG
         [Header("Goblin Enemies")]
         public GameObject[] enemyPrefabs;
 
+        [Tooltip("Boss goblin unik. Selalu dibuat tepat satu di desa area goblin.")]
+        public GameObject bossEnemy;
+
         [Header("Placement")]
         [Min(0.1f)] public float buildingScaleMultiplier = 5f;
         [Range(0f, 0.35f)] public float scaleVariation = 0.1f;

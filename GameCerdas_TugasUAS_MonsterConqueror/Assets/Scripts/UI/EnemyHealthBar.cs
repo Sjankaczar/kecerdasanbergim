@@ -11,6 +11,7 @@ namespace MonsterConqueror.UI
         [SerializeField, Min(0.1f)] private float heightAboveGround = 1.8f;
         [SerializeField, Min(0.1f)] private float displayDistance = 12f;
         [SerializeField, Min(0f)] private float followSmoothTime = 0.06f;
+        public float DisplayDistance => displayDistance;
         private CombatantHealth health;
         private RectTransform canvasRect;
         private Image fill;
