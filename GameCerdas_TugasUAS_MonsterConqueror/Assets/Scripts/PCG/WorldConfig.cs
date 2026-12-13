@@ -126,5 +126,21 @@ namespace MonsterConqueror.PCG
         [Header("World Boundary")]
         [Tooltip("Apakah memunculkan pagar keliling di tepi batas dunia")]
         public bool spawnBoundaryFence = true;
+
+        [Header("Area Barriers (Hologram)")]
+        [Tooltip("Tampilkan dinding hologram transparan di sepanjang perbatasan antar 3 area")]
+        public bool spawnAreaBarriers = true;
+
+        [Tooltip("Tinggi dinding hologram di atas permukaan tanah (satuan dunia)")]
+        [Range(1f, 30f)] public float areaBarrierHeight = 7f;
+
+        [Tooltip("Kedalaman dinding ditanam ke dalam tanah agar tidak ada celah di kontur miring")]
+        [Range(0f, 3f)] public float areaBarrierEmbedDepth = 0.8f;
+
+        [Tooltip("Warna hologram barrier")]
+        public Color areaBarrierColor = new Color(0.30f, 0.92f, 1f, 1f);
+
+        [Tooltip("Blokir pergerakan pemain di dinding hologram (menambahkan MeshCollider)")]
+        public bool areaBarrierBlocksMovement = false;
     }
 }

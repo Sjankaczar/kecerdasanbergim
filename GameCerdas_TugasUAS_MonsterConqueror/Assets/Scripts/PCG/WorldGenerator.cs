@@ -10,7 +10,8 @@ namespace MonsterConqueror.PCG
     /// <summary>
     /// Controller utama Procedural Content Generation (PCG) untuk dunia Monster Conqueror.
     /// Mengorkestrasi pembuatan medan miring kontinu, partisi 3 area saling terhubung,
-    /// penempatan desa, hutan dengan morphological closing, posko penjagaan, dan jaringan jalan A*.
+    /// penempatan desa, hutan dengan morphological closing, posko penjagaan, jaringan jalan A*,
+    /// serta barrier hologram transparan di perbatasan antar area.
     /// </summary>
     public class WorldGenerator : MonoBehaviour
     {
@@ -51,6 +52,10 @@ namespace MonsterConqueror.PCG
 
         [Header("Goblin Biome")]
         [SerializeField] private GoblinBiomeConfig goblinBiome;
+
+        [Header("Area Barrier (Hologram)")]
+        [Tooltip("Material opsional untuk dinding hologram. Kosongkan agar material dibuat otomatis dari shader bawaan.")]
+        [SerializeField] private Material areaBarrierMaterial;
 
         [Header("Navigation (Optional)")]
         [SerializeField] private NavMeshSurface navMeshSurface;
@@ -308,6 +313,9 @@ namespace MonsterConqueror.PCG
                 loveBombBiome.PlaceTrees(partition.areaMap, features, heightmap, config, currentSeed, levelRoot);
                 LoveBombFlowers.Place(terrain, partition, features, config, loveBombBiome, currentSeed);
             }
+
+            // 10b. Dinding hologram transparan di perbatasan antar 3 area (batas map tetap memakai pagar).
+            AreaBarrierBuilder.Build(partition, heightmap, config, levelRoot, areaBarrierMaterial);
 
             totalVillages = features.villages.Count;
             totalOutposts = features.outposts.Count;

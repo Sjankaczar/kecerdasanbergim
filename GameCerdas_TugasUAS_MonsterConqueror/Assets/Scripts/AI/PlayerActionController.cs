@@ -16,6 +16,7 @@ namespace MonsterConqueror.AI
         [SerializeField, Min(0f)] private float attackStartup = 0.12f;
         [SerializeField, Min(0f)] private float activeWindow = 0.08f;
         [SerializeField, Min(0f)] private float recovery = 0.35f;
+        [SerializeField, Min(0f)] private float lightStaminaCost = 10f;
         [SerializeField, Min(0f)] private float heavyStaminaCost = 30f;
         [SerializeField, Min(0f)] private float dodgeStaminaCost = 25f;
         [SerializeField, Min(0.1f)] private float dodgeDistance = 3f;
@@ -32,7 +33,7 @@ namespace MonsterConqueror.AI
         {
             if (Time.timeScale <= 0f) return;
             if (GetComponent<CombatantHealth>()?.IsDead == true) return;
-            if (Pressed(Key.J, 0)) Attack(false);
+            if (AttackPressedThisFrame() || Pressed(Key.J, 0)) Attack(false);
             if (Pressed(Key.K, 1)) Attack(true);
             if (DodgePressedThisFrame()) BeginDodge();
             if (Time.time < dodgeUntil && character != null)
@@ -41,7 +42,8 @@ namespace MonsterConqueror.AI
         private void Attack(bool heavy)
         {
             if (Time.time < nextAttack || stats == null) return;
-            if (heavy && !stats.SpendStamina(heavyStaminaCost)) return;
+            float staminaCost = heavy ? heavyStaminaCost : lightStaminaCost;
+            if (!stats.SpendStamina(staminaCost)) return;
             float range = heavy ? attackRange * 1.2f : attackRange;
             int damage = heavy ? Mathf.RoundToInt(stats.Attack * 1.8f) : stats.Attack;
             float attackDuration = Mathf.Max(attackCooldown, attackStartup + activeWindow + recovery) / stats.AttackSpeed;
@@ -100,6 +102,19 @@ namespace MonsterConqueror.AI
 #endif
 #if ENABLE_LEGACY_INPUT_MANAGER
             return Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl);
+#else
+            return false;
+#endif
+        }
+
+        private static bool AttackPressedThisFrame()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var mouse = Mouse.current;
+            if (mouse != null) return mouse.leftButton.wasPressedThisFrame;
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetMouseButtonDown(0);
 #else
             return false;
 #endif
