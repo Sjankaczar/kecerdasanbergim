@@ -278,6 +278,14 @@ namespace MonsterConqueror.PCG
                 }
                 ConfigureAreaMusic(partition.areaMap);
                 worldMap.SetTerrain(terrain);
+                string[] mapAreaNames = { "AREA 1", "AREA 2", "AREA 3" };
+                if (fungiBiome != null && fungiBiome.enabled)
+                    mapAreaNames[fungiBiome.territoryAreaId] = "FUNGI AREA";
+                if (goblinBiome != null && goblinBiome.enabled)
+                    mapAreaNames[goblinBiome.territoryAreaId] = "GOBLIN AREA";
+                if (useLoveBombBiome)
+                    mapAreaNames[loveBombAreaId] = "LOVE BOMB AREA";
+                worldMap.SetAreaData(partition.areaMap, config.tileSize, mapAreaNames);
                 BindMapPlayer();
             }
 
