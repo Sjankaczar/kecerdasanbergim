@@ -33,13 +33,18 @@ MonoBehaviour:
   - {fileID: 6640919945115039673, guid: 3bf90cde7a2a6234b86dfb1ade20637e, type: 3}
   - {fileID: 8336298788940360231, guid: c27f3c0cef5824f4ba5ce91baf14653b, type: 3}
   - {fileID: 5333156236516670542, guid: a48425417751b104695d86cd09ce10bc, type: 3}
+  groundCover:
+  - {fileID: 4758030354693038571, guid: d0288fb28d016ca4380cd88220912525, type: 3}
+  - {fileID: 1630545959311509315, guid: 7a1929de1fa63924eabb5d433c0798a6, type: 3}
   villageHuts:
   - {fileID: 6352782019624157759, guid: a13896175ba24244db99f37a7bb2dc71, type: 3}
   - {fileID: 5415768481389203462, guid: 75e649ab5dd312a4db4dca3af7defb3f, type: 3}
+  - {fileID: 7617338602851245955, guid: f4cac98532f8a264e9a3a560c139e0e8, type: 3}
   chieftainHouse: {fileID: 3180606662469203744, guid: 0417408ab9cf0a24b925bf9f9451ba6f, type: 3}
   outpostHuts:
   - {fileID: 6352782019624157759, guid: a13896175ba24244db99f37a7bb2dc71, type: 3}
   - {fileID: 5415768481389203462, guid: 75e649ab5dd312a4db4dca3af7defb3f, type: 3}
+  - {fileID: 7617338602851245955, guid: f4cac98532f8a264e9a3a560c139e0e8, type: 3}
   rootFences:
   - {fileID: 5136879255739091889, guid: cb8088f67ddbfdf44b5660da23e05cee, type: 3}
   gate: {fileID: 1801639453892624630, guid: 806aa8227dd0bfe459f9bac1635cadb8, type: 3}
@@ -50,12 +55,21 @@ MonoBehaviour:
   - {fileID: 7693619830268825681, guid: 0c86fd903abb36048876ee5cdac1e91f, type: 3}
   - {fileID: 3360492890820980911, guid: 347142c49fe85254bb517da2630462c6, type: 3}
   - {fileID: 6316677715541199032, guid: 8f4c1e791d29d08458096fe151571593, type: 3}
+  arenaPaving: {fileID: 2671065731977856307, guid: c8e18861cfd18744ca99dc48ddde8ae5, type: 3}
+  fountain: {fileID: 7987688911134035085, guid: 2cb73b35c51175b41b7d048c79149a25, type: 3}
+  crystals:
+  - {fileID: 7343437478150988206, guid: b9bf19358866a874f871d9ebe97a0cae, type: 3}
+  benches:
+  - {fileID: 554259641623988679, guid: c64cf81ce1441bf4882cbe2598d97343, type: 3}
+  sporeVfx: {fileID: 3288413360236091548, guid: e510cd1acc44d4945ae333dfea029923, type: 3}
   smallEnemy: {fileID: 4234053764502639131, guid: fced0c7346aeeb541aea53176b0b4468, type: 3}
   smallEnemyCount: 5
   mediumEnemy: {fileID: 2190634700142070807, guid: a0255e9c375352c47844dada3aa0a4c9, type: 3}
   mediumEnemyCount: 3
   bossEnemy: {fileID: 7854024403729096212, guid: 0a6287c260ac32744a8a23276c395aba, type: 3}
   bossEnemyCount: 1
+  guardianEnemy: {fileID: 6993725401634567110, guid: 40cc9a9edd2730746bb5ad76884b7fc6, type: 3}
+  guardianEnemyCount: 2
   giantMushroomChance: 0.12
   clusterChance: 0.24
   rockChance: 0.055

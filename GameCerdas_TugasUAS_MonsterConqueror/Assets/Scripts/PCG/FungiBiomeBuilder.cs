@@ -54,8 +54,51 @@ namespace MonsterConqueror.PCG
                 Place(biome.chieftainHouse, housePoint, Quaternion.Euler(0f, 45f, 0f), root, 1f);
             }
 
+            BuildVillageLandmarks(biome, village, heights, world, random, root);
+
             PlaceVillagePerimeter(biome, village, features, heights, world, random, root);
             PlaceVillageLanterns(biome, village, heights, world, random, root);
+        }
+
+        private static void BuildVillageLandmarks(FungiBiomeConfig biome, VillageData village, float[,] heights,
+            WorldConfig world, System.Random random, Transform parent)
+        {
+            Vector2Int center = village.center;
+            // A small mushroom-stone ring gives the village the same arena landmark role as LoveBomb.
+            if (biome.arenaPaving != null)
+            {
+                for (int z = -2; z <= 2; z++)
+                for (int x = -2; x <= 2; x++)
+                {
+                    if (x * x + z * z > 6) continue;
+                    Vector3 point = GridPoint(center.x + x, center.y + z, heights, world);
+                    Place(biome.arenaPaving, point, Quaternion.Euler(0f, ((x + z) & 3) * 90f, 0f), parent,
+                        Mathf.Max(0.7f, world.tileSize * 0.9f));
+                }
+            }
+
+            if (biome.fountain != null)
+                Place(biome.fountain, GridPoint(center.x, center.y, heights, world), Quaternion.identity, parent, 1.05f);
+
+            PlaceLandmark(biome.crystals, center + new Vector2Int(4, 0), heights, world, random, parent, 1.05f);
+            PlaceLandmark(biome.crystals, center + new Vector2Int(-4, 0), heights, world, random, parent, 0.82f);
+            PlaceLandmark(biome.benches, center + new Vector2Int(0, 4), heights, world, random, parent, 0.9f);
+            PlaceLandmark(biome.benches, center + new Vector2Int(0, -4), heights, world, random, parent, 0.9f);
+
+            if (biome.sporeVfx != null)
+            {
+                GameObject spores = Place(biome.sporeVfx, GridPoint(center.x, center.y, heights, world),
+                    Quaternion.identity, parent, 1f);
+                if (spores != null) spores.name = "Fungal_Spore_Mist_Village";
+            }
+        }
+
+        private static void PlaceLandmark(GameObject[] prefabs, Vector2Int cell, float[,] heights, WorldConfig world,
+            System.Random random, Transform parent, float scale)
+        {
+            GameObject prefab = Pick(prefabs, random);
+            if (prefab == null) return;
+            Place(prefab, GridPoint(cell.x, cell.y, heights, world), RandomRotation(random), parent, scale);
         }
 
         private static void PlaceVillagePerimeter(FungiBiomeConfig biome, VillageData village, WorldFeatures features,
@@ -239,6 +282,8 @@ namespace MonsterConqueror.PCG
                     Place(Pick(biome.mushroomClusters, random), point, RandomRotation(random), root, Scale(random, biome, 0.84f, 1.18f));
                 if (random.NextDouble() < biome.plantChance)
                     Place(Pick(biome.plants, random), point, RandomRotation(random), root, Scale(random, biome, 0.88f, 1.12f));
+                if (biome.groundCover != null && biome.groundCover.Length > 0 && random.NextDouble() < 0.28)
+                    Place(Pick(biome.groundCover, random), point, RandomRotation(random), root, Scale(random, biome, 0.75f, 1.2f));
             }
         }
 

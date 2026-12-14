@@ -532,6 +532,8 @@ namespace MonsterConqueror.PCG
                     fungiBiome != null ? fungiBiome.mediumEnemyCount : 0,
                     fungiBiome != null ? fungiBiome.bossEnemy : null,
                     fungiBiome != null ? fungiBiome.bossEnemyCount : 0,
+                    fungiBiome != null ? fungiBiome.guardianEnemy : null,
+                    fungiBiome != null ? fungiBiome.guardianEnemyCount : 0,
                     currentSeed,
                     goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null,
                     villageSpawnPoints,
