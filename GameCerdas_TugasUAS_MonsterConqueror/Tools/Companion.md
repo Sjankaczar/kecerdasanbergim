@@ -12,6 +12,15 @@ pemain tetap selama sesi. Rekrut Fungi lewat E untuk mengakhiri encounter dan
 menyimpan achievement lokal MonsterConqueror.Hidden.Fungi. Tombol debug untuk
 menandai status rekrutmen tidak memberi achievement.
 
+**Meat dan pemulihan HP**
+
+Ada satu paha ayam bercahaya di dekat checkpoint awal Love Bomb. Setiap
+musuh biasa yang kalah juga menjatuhkan satu Meat selama 90 detik. Dekati
+item lalu tekan E untuk menyimpannya. Jika ada boss yang bisa direkrut di
+dekat item, E mendahulukan recruitment. Tekan H untuk memakan satu Meat
+dan memulihkan 30% HP maksimum. Meat tetap tersimpan saat HP penuh atau
+pemain mati. Jumlah Meat dan material ditampilkan di bawah bar EXP.
+
 Setiap musuh biasa memberi satu material dan satu threat wilayah. Kemenangan
 boss menambah lima threat lokal dan lima di wilayah berikutnya. Level musuh
 biasa saat spawn adalah 1 + floor(threat / 5), maksimum 10. Satu kelompok

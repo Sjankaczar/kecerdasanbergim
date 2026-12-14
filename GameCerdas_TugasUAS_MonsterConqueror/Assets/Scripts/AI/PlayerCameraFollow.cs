@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace MonsterConqueror.AI
 {
-    /// <summary>Kamera third-person dengan orbit bebas selama klik kanan ditahan.</summary>
+    /// <summary>Tahan klik kanan untuk orbit atau klik dua kali untuk free look.</summary>
     [DisallowMultipleComponent]
     public sealed class PlayerCameraFollow : MonoBehaviour
     {
@@ -32,6 +32,10 @@ namespace MonsterConqueror.AI
         private Vector3 smoothedLookPoint;
         private bool initialized;
         private bool orbitHeld;
+        private const float DoubleClickWindow = 0.35f;
+        private float lastRightPress = float.NegativeInfinity;
+        private bool freeLook;
+        private bool ignoreUntilRelease;
         private bool capturedCursor;
         private CursorLockMode previousCursorLock;
 
@@ -55,7 +59,10 @@ namespace MonsterConqueror.AI
             }
 
             if (target == null)
+            {
+                CancelOrbit();
                 return;
+            }
 
             Vector3 lookPoint = target.position + Vector3.up * lookHeight;
             if (!initialized)
@@ -119,13 +126,22 @@ namespace MonsterConqueror.AI
 
         private void ReadOrbitInput()
         {
-            if (MonsterConqueror.UI.UpgradePanel.Open)
+            if (!Application.isFocused || Time.timeScale <= 0f || CampaignPanel.Open ||
+                MonsterConqueror.UI.UpgradePanel.Open)
             {
-                if (orbitHeld) EndOrbit();
+                CancelOrbit();
                 return;
             }
-            ReadMouse(out bool held, out Vector2 mouseDelta, out float scroll);
-            held &= Application.isFocused;
+            ReadMouse(out bool held, out bool pressed, out Vector2 mouseDelta, out float scroll);
+            if (pressed)
+            {
+                float now = Time.unscaledTime;
+                ignoreUntilRelease = freeLook;
+                freeLook = !freeLook && now - lastRightPress <= DoubleClickWindow;
+                lastRightPress = freeLook || ignoreUntilRelease ? float.NegativeInfinity : now;
+            }
+            if (!held) ignoreUntilRelease = false;
+            held = freeLook || (held && !ignoreUntilRelease);
             if (held && !orbitHeld)
             {
                 orbitYaw = yaw;
@@ -147,13 +163,14 @@ namespace MonsterConqueror.AI
                 distance = Mathf.Clamp(distance - scroll * zoomSensitivity, minDistance, maxDistance);
         }
 
-        private static void ReadMouse(out bool held, out Vector2 delta, out float scroll)
+        private static void ReadMouse(out bool held, out bool pressed, out Vector2 delta, out float scroll)
         {
 #if ENABLE_INPUT_SYSTEM
             Mouse mouse = Mouse.current;
             if (mouse != null)
             {
                 held = mouse.rightButton.isPressed;
+                pressed = mouse.rightButton.wasPressedThisFrame;
                 delta = mouse.delta.ReadValue();
                 scroll = mouse.scroll.ReadValue().y * 0.01f;
                 return;
@@ -162,10 +179,12 @@ namespace MonsterConqueror.AI
 
 #if ENABLE_LEGACY_INPUT_MANAGER
             held = Input.GetMouseButton(1);
+            pressed = Input.GetMouseButtonDown(1);
             delta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 20f;
             scroll = Input.GetAxis("Mouse ScrollWheel");
 #else
             held = false;
+            pressed = false;
             delta = Vector2.zero;
             scroll = 0f;
 #endif
@@ -190,11 +209,16 @@ namespace MonsterConqueror.AI
         private void OnApplicationFocus(bool hasFocus)
         {
             if (!hasFocus)
-                OnDisable();
+                CancelOrbit();
         }
 
-        private void OnDisable()
+        private void OnDisable() => CancelOrbit();
+
+        public void CancelOrbit()
         {
+            freeLook = false;
+            lastRightPress = float.NegativeInfinity;
+            ignoreUntilRelease = true;
             if (orbitHeld)
                 EndOrbit();
         }

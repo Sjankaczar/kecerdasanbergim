@@ -2,14 +2,14 @@ using UnityEngine;
 
 namespace MonsterConqueror.AI
 {
-    public enum Cue { Step, Attack, Damage, Monster, Pickup, Level, Recruit, Click }
+    public enum Cue { Step, Attack, Damage, Monster, Pickup, Level, Recruit, Click, Heal }
     public sealed class GameSounds : MonoBehaviour
     {
         static GameSounds instance;
         AudioSource source;
         CharacterController controller;
         float stepAt;
-        readonly AudioClip[] clips = new AudioClip[8];
+        readonly AudioClip[] clips = new AudioClip[9];
 
         void Awake()
         {
@@ -17,8 +17,8 @@ namespace MonsterConqueror.AI
             controller = GetComponent<CharacterController>();
             source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
-            float[] hz = { 95, 380, 170, 85, 880, 523, 392, 720 };
-            float[] durations = { .09f,.16f,.19f,.31f,.1f,.42f,.72f,.04f };
+            float[] hz = { 95, 380, 170, 85, 880, 523, 392, 720, 659 };
+            float[] durations = { .09f,.16f,.19f,.31f,.1f,.42f,.72f,.04f,.34f };
             var rng = new System.Random(14);
             const int rate = 22050;
             for (int i=0;i<clips.Length;i++)
@@ -28,7 +28,7 @@ namespace MonsterConqueror.AI
                 for (int j=0;j<pcm.Length;j++)
                 {
                     float t = (float)j / pcm.Length;
-                    bool chord = i == 5 || i == 6;
+                    bool chord = i == 5 || i == 6 || i == (int)Cue.Heal;
                     float pitch = chord ? (t < .33f ? 1 : t < .66f ? 1.25f : 1.5f) :
                         i == 4 ? 1 + t*.5f : 1 - .6f*t;
                     phase += 2*Mathf.PI*hz[i]*pitch/rate;

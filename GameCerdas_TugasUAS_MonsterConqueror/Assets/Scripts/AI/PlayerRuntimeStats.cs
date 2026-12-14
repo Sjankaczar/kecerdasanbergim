@@ -39,6 +39,7 @@ namespace MonsterConqueror.AI
         public int Luck => luck;
         public float CriticalChance => Mathf.Min(0.5f, luck * 0.02f);
         public float Stamina { get; private set; }
+        public float LowStaminaUntil { get; private set; }
         private PlayerExperience experience;
         private int lastLevel = 1;
         private float staminaRegenResumesAt;
@@ -57,12 +58,17 @@ namespace MonsterConqueror.AI
         public bool SpendStamina(float amount)
         {
             if (amount <= 0f) return true;
-            if (Stamina < amount) return false;
+            if (Stamina < amount)
+            {
+                LowStaminaUntil = Time.time + .85f;
+                return false;
+            }
+            if (amount >= 1f) LowStaminaUntil = 0f;
             Stamina -= amount;
             staminaRegenResumesAt = Time.time + staminaRegenDelay;
             return true;
         }
-        public void RestoreStamina() { Stamina = maxStamina; staminaRegenResumesAt = Time.time; }
+        public void RestoreStamina() { Stamina = maxStamina; staminaRegenResumesAt = Time.time; LowStaminaUntil = 0f; }
         public int GetUpgradeLevel(PlayerAttribute attribute)
         {
             switch (attribute)

@@ -13,6 +13,8 @@ namespace MonsterConqueror.AI
         public int CurrentHealth { get; private set; }
         public int Defense => defense;
         public bool IsDead { get; private set; }
+        public float LastHitTime { get; private set; } = float.NegativeInfinity;
+        public static event Action<CombatantHealth, int, bool> Hit;
         private bool initialized;
         public event Action<CombatantHealth> HealthChanged;
         public event Action<CombatantHealth> Died;
@@ -33,14 +35,17 @@ namespace MonsterConqueror.AI
             initialized = true;
             HealthChanged?.Invoke(this);
         }
-        public int TakeDamage(int attack)
+        public int TakeDamage(int attack, bool critical = false)
         {
             if (IsDead || attack <= 0) return 0;
             int dealt = Mathf.Max(1, attack - defense);
             if (TryGetComponent<Companion>(out var companion)) dealt = companion.Mitigate(dealt);
             if (dealt == 0) return 0;
             GameSounds.Play(Cue.Damage);
+            int lost = Mathf.Min(CurrentHealth, dealt);
+            LastHitTime = Time.time;
             CurrentHealth = Mathf.Max(0, CurrentHealth - dealt);
+            Hit?.Invoke(this, lost, critical);
             HealthChanged?.Invoke(this);
             if (CurrentHealth == 0) { IsDead = true; Died?.Invoke(this); }
             return dealt;
@@ -54,6 +59,7 @@ namespace MonsterConqueror.AI
         }
         public void RestoreAfterRespawn()
         {
+            LastHitTime = float.NegativeInfinity;
             IsDead = false; CurrentHealth = maxHealth; HealthChanged?.Invoke(this);
         }
     }

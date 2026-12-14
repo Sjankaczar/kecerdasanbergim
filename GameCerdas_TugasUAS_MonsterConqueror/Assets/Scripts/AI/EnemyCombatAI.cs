@@ -18,16 +18,42 @@ namespace MonsterConqueror.AI
         public Campaign Campaign;
         public int Area, Level;
         private BossEncounter boss;
+        private Transform reaction;
+        private CombatantHealth ownHealth;
+        private bool recovering;
+
+        public void BindVisual(Transform visual)
+        {
+            // Animate only the model; keep navigation and recruitment triggers upright.
+            reaction = new GameObject("Hit reaction").transform;
+            reaction.SetParent(transform, false);
+            visual.SetParent(reaction, false);
+            ownHealth = GetComponent<CombatantHealth>();
+        }
+
+        private void LateUpdate()
+        {
+            if (!reaction || !ownHealth) return;
+            float t = Time.time - ownHealth.LastHitTime;
+            if (!ownHealth.IsDead && t > .28f && !recovering) return;
+            float recoil = Mathf.SmoothStep(0,1,t/.065f) * (1-Mathf.SmoothStep(0,1,(t-.065f)/.215f));
+            float collapse = ownHealth.IsDead ? Mathf.SmoothStep(0,1,(t-.09f)/.46f) : 0;
+            float sink = ownHealth.IsDead && !boss ? Mathf.SmoothStep(0,1,(t-1.25f)/.7f) : 0;
+            reaction.localRotation = Quaternion.Euler(-11*recoil+(boss ? 18 : 48)*collapse,0,
+                4*recoil+(boss ? 0 : 18)*collapse);
+            reaction.localScale = new Vector3(1,1-(boss ? .18f : .47f)*collapse,1) * (1-.98f*sink);
+            recovering = t <= .28f || ownHealth.IsDead;
+        }
         private Transform target;
         private float hitAt;
         public Transform Victim => target;
         public bool Threatens(Vector3 position) => boss ? boss.Threatens(position) :
             pendingHit && hitAt - Time.time <= .6f && Vector3.Distance(position, transform.position) <= attackRange;
 
-        public void Strike()
+        public void Strike(float windup = 0f)
         {
             GameSounds.Play(Cue.Monster);
-            GetComponentInChildren<LoveBombMonsterGait>()?.Strike();
+            GetComponentInChildren<LoveBombMonsterGait>()?.Strike(windup);
             if (animatorHasAttack) animator.SetTrigger(AttackParameter);
         }
         private NavMeshAgent agent;
@@ -140,11 +166,12 @@ namespace MonsterConqueror.AI
                 nextAttack = Time.time + attackCooldown;
                 Vector3 face = target.position - transform.position; face.y = 0f;
                 if (face.sqrMagnitude > 0.01f) transform.forward = face.normalized;
-                Strike();
+                float windup = animatorHasAttack ? Mathf.Max(.35f, damageNormalized * 2f) : .45f;
+                Strike(windup);
                 pendingHit = true;
                 pendingHealth = playerHealth;
                 pendingVictim = target;
-                hitAt = Time.time + (animatorHasAttack ? Mathf.Max(.35f, damageNormalized * 2f) : .45f);
+                hitAt = Time.time + windup;
             }
         }
 

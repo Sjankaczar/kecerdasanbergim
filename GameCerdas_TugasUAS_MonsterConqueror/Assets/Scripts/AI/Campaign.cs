@@ -45,6 +45,7 @@ namespace MonsterConqueror.AI
                 if (!Progress || Progress.Completed) return;
                 Progress.AdjustThreat(area, 1);
                 Progress.AddMaterials(1);
+                MeatPickup.Spawn(transform, enemy.transform.position);
                 GameSounds.Play(Cue.Pickup);
                 if (members.Count == 0) return;
                 foreach (var other in group.GetComponentsInChildren<EnemyCombatAI>(true))

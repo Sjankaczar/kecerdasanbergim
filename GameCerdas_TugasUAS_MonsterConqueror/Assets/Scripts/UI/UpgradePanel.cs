@@ -82,6 +82,7 @@ namespace MonsterConqueror.UI
             if (Open == value && canvasObject && canvasObject.activeSelf == value) return;
             if (value)
             {
+                FindFirstObjectByType<MonsterConqueror.AI.PlayerCameraFollow>()?.CancelOrbit();
                 previousCursorLock = Cursor.lockState;
                 previousCursorVisible = Cursor.visible;
             }

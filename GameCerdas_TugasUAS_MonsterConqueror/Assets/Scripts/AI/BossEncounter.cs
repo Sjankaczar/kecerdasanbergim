@@ -89,6 +89,7 @@ namespace MonsterConqueror.AI
             agent.isStopped = true;
             State = Phase.Telegraph;
             until = Time.time + (heavy ? 1.45f : .85f);
+            GetComponentInChildren<LoveBombMonsterGait>()?.PreparePunch(until - Time.time, heavy);
             ring.startColor = ring.endColor = heavy ? Color.red : new Color(1,.6f,.1f);
             for (int i=0; i<ring.positionCount; i++)
             {

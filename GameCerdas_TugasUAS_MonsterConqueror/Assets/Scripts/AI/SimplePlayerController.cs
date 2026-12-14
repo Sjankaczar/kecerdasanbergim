@@ -18,6 +18,7 @@ namespace MonsterConqueror.AI
         [SerializeField, Min(0f)] private float jumpHeight = 2.5f;
 
         private CharacterController controller;
+        private PlayerActionController actions;
         private Transform viewTransform;
         private float verticalVelocity;
 
@@ -30,6 +31,8 @@ namespace MonsterConqueror.AI
             if (viewCamera != null)
                 viewTransform = viewCamera.transform;
         }
+
+        private void Start() => actions = GetComponent<PlayerActionController>();
 
         private void Update()
         {
@@ -76,7 +79,7 @@ namespace MonsterConqueror.AI
             Vector3 velocity = movement * currentSpeed + Vector3.up * verticalVelocity;
             controller.Move(velocity * Time.deltaTime);
 
-            if (movement.sqrMagnitude > 0.01f)
+            if (movement.sqrMagnitude > 0.01f && !(actions && actions.FaceAttackTarget()))
                 transform.forward = movement.normalized;
         }
 

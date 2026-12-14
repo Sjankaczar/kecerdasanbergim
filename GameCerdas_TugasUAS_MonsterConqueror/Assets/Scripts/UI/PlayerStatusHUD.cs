@@ -14,6 +14,9 @@ namespace MonsterConqueror.UI
         private CombatantHealth playerHealth;
         private PlayerRuntimeStats stats;
         private PlayerExperience experience;
+        private PlayerInteractionController inventory;
+        private DeveloperProgressState progress;
+        private Text meatCount, resourceInfo;
         private bool subscribed;
 
         private HudPolygon healthFill;
@@ -25,6 +28,7 @@ namespace MonsterConqueror.UI
         private HudArc experienceArc;
         private Text healthValue;
         private Text staminaValue;
+        private Text staminaWarning;
         private Text experienceLabel;
         private Text levelNumber;
 
@@ -33,7 +37,10 @@ namespace MonsterConqueror.UI
             playerHealth = GetComponent<CombatantHealth>();
             stats = GetComponent<PlayerRuntimeStats>();
             experience = GetComponent<PlayerExperience>();
+            inventory = GetComponent<PlayerInteractionController>();
+            progress = GetComponent<DeveloperProgressState>();
             Build();
+            if (!GetComponent<CombatFeedback>()) gameObject.AddComponent<CombatFeedback>();
         }
 
         private void OnEnable()
@@ -82,6 +89,14 @@ namespace MonsterConqueror.UI
 
         private void Refresh()
         {
+            if (inventory)
+            {
+                meatCount.text = $"MEAT  {inventory.Meat}     [H] Makan";
+                bool notice = Time.time < inventory.NoticeUntil;
+                resourceInfo.text = notice ? inventory.MeatNotice : $"MATERIAL  {(progress ? progress.MonsterMaterials : 0)}";
+                resourceInfo.color = !notice ? new Color(1,.85f,.56f) :
+                    inventory.MeatNotice.StartsWith("+") ? new Color(.58f,1,.68f) : new Color(1,.6f,.38f);
+            }
             if (playerHealth != null)
             {
                 float ratio = playerHealth.MaxHealth > 0
@@ -98,6 +113,9 @@ namespace MonsterConqueror.UI
                 staminaFill.Ratio = ratio;
                 staminaHighlight.Ratio = ratio;
                 staminaValue.text = Mathf.RoundToInt(stats.Stamina) + " / " + Mathf.RoundToInt(stats.MaxStamina);
+                bool low = Time.time < stats.LowStaminaUntil;
+                staminaWarning.enabled = low;
+                staminaValue.color = low ? new Color(1f,.54f,.33f) : Rgb(0xF5,0xF7,0xF8);
             }
 
             if (experience != null)
@@ -133,7 +151,22 @@ namespace MonsterConqueror.UI
             BuildHealthBar(board);
             BuildStaminaBar(board);
             BuildExperienceBar(board);
+            BuildResources(board);
             BuildMedallion(board);
+        }
+
+        private void BuildResources(Transform board)
+        {
+            Transform row = CreateLayer(board, "Supplies");
+            AddPolygon(row,"Frame",HudDesign.Polygon(240,232,782,232,758,281,240,281),GoldFrame,Border,2);
+            AddPolygon(row,"Inset",HudDesign.Polygon(244,236,775,236,755,277,244,277),Slate,Border,1);
+            var ivory = HudGradient.Solid(new Color(1,.94f,.76f));
+            AddPolygon(row,"Bone",HudDesign.Polygon(277,265,289,253,294,258,282,270),ivory,Color.clear,0);
+            AddDisc(row,"BoneL",277,266,4,ivory,false,Color.clear,0);
+            AddDisc(row,"BoneR",282,271,4,ivory,false,Color.clear,0);
+            AddDisc(row,"Roast",295,251,12,Vertical(new[]{new Color(1,.71f,.23f),new Color(.75f,.24f,.06f)},0,1),false,Border,1);
+            meatCount = AddText(row,"Meat",318,264,TextAnchor.MiddleLeft,23);
+            resourceInfo = AddText(row,"Material",735,264,TextAnchor.MiddleRight,21);
         }
 
         private static Transform CreateBoard(Transform parent)
@@ -201,6 +234,10 @@ namespace MonsterConqueror.UI
             label.text = "STAMINA";
 
             staminaValue = AddText(group, "Value", 822f, 168f, TextAnchor.MiddleRight, 21);
+            staminaWarning = AddText(group, "LowStamina", 267f, 168f, TextAnchor.MiddleLeft, 22);
+            staminaWarning.text = "STAMINA TIDAK CUKUP";
+            staminaWarning.color = new Color(1f,.78f,.35f);
+            staminaWarning.enabled = false;
         }
 
         private void BuildExperienceBar(Transform parent)

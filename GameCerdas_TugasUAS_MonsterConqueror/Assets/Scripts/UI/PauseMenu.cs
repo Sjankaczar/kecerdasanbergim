@@ -208,6 +208,7 @@ namespace MonsterConqueror.UI
             if (value)
             {
                 UpgradePanel.ClosePanel();
+                FindFirstObjectByType<MonsterConqueror.AI.PlayerCameraFollow>()?.CancelOrbit();
                 HideOtherCanvases();
                 CapturePausedWorld();
                 if (overlay != null) overlay.SetActive(true);

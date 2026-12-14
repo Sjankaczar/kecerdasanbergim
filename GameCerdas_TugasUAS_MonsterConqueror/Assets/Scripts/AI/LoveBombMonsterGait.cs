@@ -23,7 +23,16 @@ namespace MonsterConqueror.AI
         private Vector3 restPosition;
         private Quaternion restRotation;
         private float height;
-        private float attack;
+        private float impact = float.NegativeInfinity, windup;
+        private bool bothHands, prepared, posing;
+        private int strikingSide;
+        private readonly Transform[] gloves = new Transform[2];
+        private Vector3 gloveCenter;
+        private float gloveScale;
+        private Mesh body;
+        private Vector3[] restBody, posedBody, restNormals, posedNormals;
+        private readonly List<int>[] arms = { new(), new() };
+        private bool queen;
         private float idlePhase;
         private float baseY;
         private Collider ground;
@@ -44,9 +53,20 @@ namespace MonsterConqueror.AI
         public GameObject primaryEffect, secondaryEffect;
         private bool alternate;
 
-        public void Strike()
+        public void PreparePunch(float delay, bool heavy)
         {
-            attack = 1f;
+            prepared = true;
+            strikingSide = alternate ? 0 : 1;
+            bothHands = heavy;
+            windup = delay;
+            impact = Time.time + delay;
+        }
+
+        public void Strike(float delay = 0f)
+        {
+            if (!prepared || delay > 0f) PreparePunch(delay, false);
+            prepared = false;
+            impact = Time.time + delay;
             var effect = alternate && secondaryEffect ? secondaryEffect : primaryEffect;
             alternate = !alternate;
             if (effect && agent)
@@ -65,6 +85,7 @@ namespace MonsterConqueror.AI
             foreach (var renderer in GetComponentsInChildren<Renderer>())
                 bounds.Encapsulate(renderer.bounds);
             height = agent ? agent.height : bounds.size.y;
+            ConfigureHands(bounds);
             baseY = bounds.min.y;
             stride = Mathf.Min(height * 0.36f, 1.25f);
             lift = stride * 0.25f;
@@ -121,12 +142,18 @@ namespace MonsterConqueror.AI
             float speed = agent && agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
             motion = Mathf.MoveTowards(motion, Mathf.Clamp01(speed / 0.65f), Time.deltaTime * 6f);
             phase = Mathf.Repeat(phase + speed * Time.deltaTime / (stride * 2f), 1f);
-            attack = Mathf.MoveTowards(attack, 0f, Time.deltaTime * 3.5f);
-            float lunge = Mathf.Sin(attack * Mathf.PI);
+            float remaining = impact - Time.time;
+            float pull = windup > 0 ? Mathf.SmoothStep(0,1, (windup-remaining)/(windup*.55f)) : 0;
+            float punch = Mathf.SmoothStep(0,1,1-remaining/.16f);
+            pull *= 1-punch;
+            punch *= 1-Mathf.SmoothStep(0,1,(-remaining-.055f)/.32f);
+            float lunge = punch - .42f*pull;
+            PoseHands(pull,punch);
             float cycle = phase * 2f * Mathf.PI;
             float breath = Mathf.Sin(Time.time * 2.7f + idlePhase);
             float bob = Mathf.Lerp(breath * 0.008f, Mathf.Abs(Mathf.Sin(cycle)) * 0.024f, motion);
-            visual.localRotation = Quaternion.Euler(7f * lunge, 4f * motion * Mathf.Sin(cycle),
+            float twist = bothHands ? 0 : (strikingSide == 1 ? -14f : 14f) * lunge;
+            visual.localRotation = Quaternion.Euler(7f * lunge, twist + 4f * motion * Mathf.Sin(cycle),
                 2f * motion * Mathf.Cos(cycle)) * restRotation;
             visual.localPosition = restPosition;
             if (agent)
@@ -136,6 +163,82 @@ namespace MonsterConqueror.AI
             }
             visual.position += Vector3.up * (bob * height);
             UpdateFeet();
+        }
+
+        private void ConfigureHands(Bounds bounds)
+        {
+            if (legName != "Legs")
+            {
+                // The two imported bomb models have feet but no arm geometry.
+                gloveCenter = visual.InverseTransformPoint(bounds.center);
+                gloveScale = bounds.size.y / Mathf.Abs(visual.lossyScale.y);
+                for (int i=0; i<2; i++)
+                {
+                    gloves[i] = CombatProps.Glove(visual, i*2-1);
+                    gloves[i].localScale = Vector3.one * (.225f * gloveScale);
+                }
+                PoseHands(0,0);
+                return;
+            }
+
+            var filter = GetComponent<MeshFilter>();
+            if (!filter || !filter.sharedMesh || !filter.sharedMesh.isReadable) return;
+            body = Instantiate(filter.sharedMesh);
+            body.MarkDynamic();
+            filter.sharedMesh = body;
+            restBody = body.vertices;
+            posedBody = body.vertices;
+            restNormals = body.normals;
+            posedNormals = body.normals;
+            queen = body.bounds.max.y > 2.9f;
+            // LoveBombEnemyFactory.Part emits 9 rings of 12 vertices, or 3 of 5
+            // for gems. Select whole pieces so petals and fingers stay intact.
+            for (int i=0; i+15<=restBody.Length;)
+            {
+                int count = (restBody[i]-restBody[i+6]).sqrMagnitude < .000001f ? 108 : 15;
+                if (i+count>restBody.Length) break;
+                Vector3 p = Vector3.zero;
+                for (int j=i; j<i+count; j++) p += restBody[j];
+                p /= count;
+                bool arm = queen ? Mathf.Abs(p.x)>.5f && p.y>1.45f && p.y<1.8f
+                                 : Mathf.Abs(p.x)>.8f && p.y<1.35f;
+                if (arm)
+                    for (int j=i; j<i+count; j++) arms[p.x<0 ? 0 : 1].Add(j);
+                i += count;
+            }
+        }
+
+        private void PoseHands(float pull, float punch)
+        {
+            if (body && !posing && pull==0 && punch==0) return;
+            for (int i=0;i<2;i++)
+            {
+                int side = i*2-1;
+                float amount = bothHands || i==strikingSide ? punch-.48f*pull : -.18f*punch;
+                if (gloves[i])
+                {
+                    float bob = .023f*Mathf.Sin(Time.time*4+idlePhase+i*Mathf.PI);
+                    gloves[i].localPosition = gloveCenter + gloveScale *
+                        new Vector3(side*(.355f-.165f*amount),bob+.045f*amount,.14f+.46f*amount);
+                    gloves[i].localRotation = Quaternion.Euler(-10, -side*18*amount, -side*12);
+                }
+                else if (body)
+                {
+                    Vector3 pivot = queen ? new Vector3(side*.34f,1.78f,0) : new Vector3(side*.85f,1.46f,0);
+                    Quaternion rotation = queen ? Quaternion.Euler(0,-side*64*amount,0)
+                        : Quaternion.Euler(-58*amount,-side*21*amount,0);
+                    foreach (int j in arms[i])
+                    {
+                        posedBody[j] = pivot + rotation*(restBody[j]-pivot);
+                        posedNormals[j] = rotation*restNormals[j];
+                    }
+                }
+            }
+            if (!body) return;
+            posing = pull!=0 || punch!=0;
+            body.vertices = posedBody;
+            body.normals = posedNormals;
+            body.RecalculateBounds();
         }
 
         private float Floor(Vector3 point)
@@ -175,6 +278,11 @@ namespace MonsterConqueror.AI
 
         private void OnDestroy()
         {
+            if (body)
+            {
+                if (Application.isPlaying) Destroy(body);
+                else DestroyImmediate(body);
+            }
             foreach (LegMesh leg in legs)
             {
                 if (Application.isPlaying) Destroy(leg.mesh);

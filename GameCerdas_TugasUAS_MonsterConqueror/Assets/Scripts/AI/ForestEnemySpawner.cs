@@ -202,6 +202,9 @@ namespace MonsterConqueror.AI
                 respawn.SetSpawn(spawnZone);
                 respawn.PlaceAtCheckpoint();
                 campaign.Begin(player, parent);
+                Vector3 sample = spawnZone.SpawnPoint + new Vector3(1.1f, 0, 1.2f);
+                MeatPickup.Spawn(campaign.transform, NavMesh.SamplePosition(sample, out var pickup, 1f,
+                    NavMesh.AllAreas) ? pickup.position : spawnZone.SpawnPoint, false);
                 foreach (EnemyPerception perception in root.GetComponentsInChildren<EnemyPerception>())
                     perception.SetTarget(player.transform);
                 foreach (EnemyHealthBar healthBar in root.GetComponentsInChildren<EnemyHealthBar>())
@@ -440,6 +443,7 @@ namespace MonsterConqueror.AI
             if (prefab == null)
             {
                 GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                visual = body;
                 body.name = "VisualBody";
                 body.transform.SetParent(enemy.transform, false);
                 body.transform.localPosition = Vector3.up * CharacterVisualScale;
@@ -501,6 +505,7 @@ namespace MonsterConqueror.AI
             ForestEnemyFSM fsm = enemy.AddComponent<ForestEnemyFSM>();
             fsm.Configure(center, roamRadius, patrolSpeed, chaseSpeed);
             var combat = enemy.GetComponent<EnemyCombatAI>();
+            combat.BindVisual(visual.transform);
             combat.Campaign = campaign;
             combat.Area = area;
             combat.Level = level;
