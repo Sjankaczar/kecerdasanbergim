@@ -28,7 +28,7 @@ namespace MonsterConqueror.PCG
             float[,] heightmap,
             WorldConfig config,
             Transform parent,
-            Material overrideMaterial = null)
+            Material overrideMaterial = null, int first = 0, int second = 1)
         {
             if (partition.areaMap == null || heightmap == null || config == null)
                 return null;
@@ -103,16 +103,16 @@ namespace MonsterConqueror.PCG
                             break;
 
                         case 2:
-                            AddWall(crossings[0].point, crossings[1].point);
+                            AddWall(crossings[0], crossings[1].point);
                             break;
 
                         case 3:
                         {
                             // Tiga area bertemu di dalam sel -> sambungkan ke titik pertemuan (triple point).
                             Vector2 triplePoint = (crossings[0].point + crossings[1].point + crossings[2].point) / 3f;
-                            AddWall(crossings[0].point, triplePoint);
-                            AddWall(crossings[1].point, triplePoint);
-                            AddWall(crossings[2].point, triplePoint);
+                            AddWall(crossings[0], triplePoint);
+                            AddWall(crossings[1], triplePoint);
+                            AddWall(crossings[2], triplePoint);
                             break;
                         }
 
@@ -128,13 +128,13 @@ namespace MonsterConqueror.PCG
 
                             if (pairingA <= pairingB)
                             {
-                                AddWall(crossings[0].point, crossings[1].point);
-                                AddWall(crossings[2].point, crossings[3].point);
+                                AddWall(crossings[0], crossings[1].point);
+                                AddWall(crossings[2], crossings[3].point);
                             }
                             else
                             {
-                                AddWall(crossings[1].point, crossings[2].point);
-                                AddWall(crossings[3].point, crossings[0].point);
+                                AddWall(crossings[1], crossings[2].point);
+                                AddWall(crossings[3], crossings[0].point);
                             }
                             break;
                         }
@@ -143,15 +143,18 @@ namespace MonsterConqueror.PCG
                         {
                             // Fallback aman untuk kasus yang sangat jarang.
                             for (int i = 0; i + 1 < crossings.Count; i += 2)
-                                AddWall(crossings[i].point, crossings[i + 1].point);
+                                AddWall(crossings[i], crossings[i + 1].point);
                             break;
                         }
                     }
                 }
             }
 
-            void AddWall(Vector2 a, Vector2 b)
+            void AddWall(Crossing edge, Vector2 b)
             {
+                if (Mathf.Min(edge.areaA, edge.areaB) != first ||
+                    Mathf.Max(edge.areaA, edge.areaB) != second) return;
+                Vector2 a = edge.point;
                 if ((a - b).sqrMagnitude < 0.0001f)
                     return;
 
@@ -174,7 +177,7 @@ namespace MonsterConqueror.PCG
                 material.renderQueue = 3000;
             }
 
-            GameObject root = new GameObject("Area_Barriers_Hologram");
+            GameObject root = new GameObject($"Gate_{first}_{second}");
             root.transform.SetParent(parent, false);
 
             GameObject visual = new GameObject("Area_Barriers_Mesh");

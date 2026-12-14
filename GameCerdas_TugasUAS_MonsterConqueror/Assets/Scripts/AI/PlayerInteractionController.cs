@@ -34,7 +34,7 @@ namespace MonsterConqueror.AI
                 var behaviours = hit.GetComponentsInParent<MonoBehaviour>();
                 foreach (MonoBehaviour behaviour in behaviours)
                 {
-                    if (!(behaviour is IPlayerInteractable interactable)) continue;
+                    if (!(behaviour is IPlayerInteractable interactable) || string.IsNullOrEmpty(interactable.InteractionPrompt)) continue;
                     float distance = (hit.ClosestPoint(transform.position) - transform.position).sqrMagnitude;
                     if (distance < nearest) { nearest = distance; best = interactable; }
                 }

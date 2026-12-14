@@ -7,6 +7,8 @@ namespace MonsterConqueror.AI
 {
     public static class ForestEnemySpawner
     {
+        // Level-one solo duel: 26 light hits, before companions become available.
+        private const int QueenHp = 260, QueenArmor = 2, QueenDamage = 13;
         private const float CharacterVisualScale = 0.5f;
         private static Material sharedEnemyMaterial;
 
@@ -40,7 +42,7 @@ namespace MonsterConqueror.AI
             List<Vector3> loveBombVillageCells = null,
             GameObject goblinBoss = null,
             Vector3 goblinBossPosition = default,
-            PCG.LoveBombBiomeConfig loveBiome = null)
+            PCG.LoveBombBiomeConfig loveBiome = null, System.Func<Vector3, int> areaAt = null)
         {
             bool spawnForestPacks = forestCells != null && forestCells.Count > 0 && packCount > 0 && enemiesPerPack > 0;
             bool spawnLoveBomb = loveBombCells != null && (loveBombCells.Count > 0 || (parent && parent.GetComponentInChildren<PCG.LoveBombCourt>())) &&
@@ -63,6 +65,9 @@ namespace MonsterConqueror.AI
             if (parent != null)
                 root.transform.SetParent(parent, true);
 
+            var campaign = root.AddComponent<Campaign>();
+            campaign.AreaAt = areaAt;
+            var safeSpawnZones = CreateAreaSpawnZones(areaSpawnCandidates, parent, tileSize, ground, areaAt);
             List<Vector3> candidates = spawnForestPacks ? new List<Vector3>(forestCells) : new List<Vector3>();
             HashSet<Vector2Int> forestCellSet = new HashSet<Vector2Int>();
             foreach (Vector3 point in candidates)
@@ -149,34 +154,52 @@ namespace MonsterConqueror.AI
                     roamRadius, perceptionRange, perceptionAngle, ground);
             }
 
-            List<SafeSpawnZone> safeSpawnZones = CreateAreaSpawnZones(areaSpawnCandidates, parent, tileSize);
+            // A blocked throne or a sparse forest must not remove a progression milestone.
+            void EnsureBoss(int area, GameObject prefab, string groupName, string bossName, float size)
+            {
+                if (campaign.Bosses[area] || !prefab) return;
+                var start = safeSpawnZones.Find(z => z.AreaId == area).SpawnPoint;
+                foreach (var point in NavMesh.CalculateTriangulation().vertices)
+                {
+                    float distance = HorizontalDistance(start, point);
+                    if (distance < 10 || distance > 35 || areaAt(point) != area) continue;
+                    var path = new NavMeshPath();
+                    if (!NavMesh.CalculatePath(start, point, NavMesh.AllAreas, path) ||
+                        path.status != NavMeshPathStatus.PathComplete) continue;
+                    var group = new GameObject(groupName).transform;
+                    group.SetParent(root.transform, false);
+                    CreateEnemy(bossName, group, point, point, 3, perceptionRange, perceptionAngle,
+                        prefab, size, ground, area == 0 ? QueenHp : area == 1 ? 420 : 520,
+                        area == 0 ? QueenArmor : area == 1 ? 5 : 6,
+                        area == 0 ? QueenDamage : area == 1 ? 18 : 20, 2, area == 1 ? 250 : 300);
+                    spawned++;
+                    return;
+                }
+                Debug.LogError($"No reachable position for {bossName}.");
+            }
+            if (loveBiome && loveBiome.queenCount > 0)
+                EnsureBoss(0, loveBiome.queen, "Love_Bomb_Monsters", "Love_Bomb_Queen_1", 3);
+            EnsureBoss(1, goblinBoss, "Goblin_Boss", "GoblinBoss_1", 2.2f);
+            if (bossFungiCount > 0) EnsureBoss(2, bossFungi, "Fungal_Enemies", "Fungi_Boss_1", 3.2f);
             GameObject player = FindPlayer();
-            if (player == null && playerPrefab != null && packCenters.Count > 0)
-                player = Object.Instantiate(playerPrefab);
-            if (player == null && packCenters.Count > 0)
+            if (player == null && playerPrefab != null) player = Object.Instantiate(playerPrefab);
+            if (player == null)
             {
                 player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 player.name = "Player";
             }
-
             if (player != null)
             {
                 player.tag = "Player";
                 player.transform.localScale = Vector3.one * CharacterVisualScale;
-                if (packCenters.Count > 0 &&
-                    TryFindPlayerSpawn(forestCells, forestCellSet, packCenters[0], tileSize,
-                        Mathf.Min(6f, roamRadius), out NavMeshHit playerHit))
-                {
-                    PlaceColliderOnGround(player, playerHit.position);
-                }
-
                 SetupPlayerController(player);
-                SafeSpawnZone spawnZone = safeSpawnZones.Count > 0
-                    ? FindNearestSpawnZone(safeSpawnZones, player.transform.position)
-                    : SafeSpawnZone.Create(player.transform.position, parent);
-                if (spawnZone == null)
-                    spawnZone = SafeSpawnZone.Create(player.transform.position, parent);
-                player.GetComponent<PlayerRespawnController>().SetSpawn(spawnZone);
+                var spawnZone = safeSpawnZones.Find(zone => zone.AreaId == 0);
+                if (!spawnZone) throw new System.InvalidOperationException("Missing Love Bomb checkpoint");
+                var respawn = player.GetComponent<PlayerRespawnController>();
+                respawn.AreaAt = areaAt;
+                respawn.SetSpawn(spawnZone);
+                respawn.PlaceAtCheckpoint();
+                campaign.Begin(player, parent);
                 foreach (EnemyPerception perception in root.GetComponentsInChildren<EnemyPerception>())
                     perception.SetTarget(player.transform);
                 foreach (EnemyHealthBar healthBar in root.GetComponentsInChildren<EnemyHealthBar>())
@@ -193,41 +216,43 @@ namespace MonsterConqueror.AI
                     cameraFollow.SetTarget(player.transform);
                 }
             }
-            else if (player == null)
-            {
-                Debug.LogWarning("ForestEnemySpawner: objek Player tidak ditemukan dan Player Prefab belum diisi.");
-            }
 
-            Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan dan biome; Player ditempatkan dekat pack pertama jika tersedia.");
+            Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan dan biome; Player ditempatkan di safe zone Love Bomb.");
         }
 
-        private static List<SafeSpawnZone> CreateAreaSpawnZones(List<AreaSpawnCandidate> candidates, Transform parent, float tileSize)
+        private static List<SafeSpawnZone> CreateAreaSpawnZones(List<AreaSpawnCandidate> candidates,
+            Transform parent, float tileSize, Collider ground, System.Func<Vector3, int> areaAt)
         {
-            List<SafeSpawnZone> zones = new List<SafeSpawnZone>();
-            if (candidates == null) return zones;
-            foreach (AreaSpawnCandidate candidate in candidates)
+            var zones = new List<SafeSpawnZone>();
+            Physics.SyncTransforms();
+            for (int area = 0; area < 3; area++)
             {
-                float sampleDistance = Mathf.Max(2f, tileSize * 4f);
-                if (!NavMesh.SamplePosition(candidate.Position, out NavMeshHit hit, sampleDistance, NavMesh.AllAreas))
+                var origin = candidates.Find(c => c.AreaId == area).Position;
+                bool TryPlace(Vector3 point)
                 {
-                    Debug.LogWarning($"ForestEnemySpawner: area {candidate.AreaId + 1} tidak memiliki NavMesh spawn yang valid.");
-                    continue;
+                    if (!NavMesh.SamplePosition(point, out var hit, Mathf.Max(2, tileSize * 3), NavMesh.AllAreas)
+                        || (areaAt != null && areaAt(hit.position) != area)) return false;
+                    var floor = hit.position;
+                    if (ground)
+                    {
+                        if (!ground.Raycast(new Ray(floor + Vector3.up * 2, Vector3.down), out var ray, 4)
+                            || ray.normal.y < .75f || Mathf.Abs(ray.point.y - floor.y) > .45f) return false;
+                        floor = ray.point;
+                    }
+                    if (Physics.CheckCapsule(floor + Vector3.up * .39f, floor + Vector3.up * .95f,
+                        .26f, ~0, QueryTriggerInteraction.Ignore)) return false;
+                    zones.Add(SafeSpawnZone.Create(floor, parent, area));
+                    return true;
                 }
-                zones.Add(SafeSpawnZone.Create(hit.position, parent, candidate.AreaId));
+                if (TryPlace(origin)) continue;
+                var vertices = NavMesh.CalculateTriangulation().vertices;
+                System.Array.Sort(vertices, (a,b) => (a-origin).sqrMagnitude.CompareTo((b-origin).sqrMagnitude));
+                foreach (var vertex in vertices)
+                    if (TryPlace(vertex)) break;
+                if (zones.Count != area + 1)
+                    throw new System.InvalidOperationException($"No clear NavMesh checkpoint for area {area}");
             }
             return zones;
-        }
-
-        private static SafeSpawnZone FindNearestSpawnZone(List<SafeSpawnZone> zones, Vector3 position)
-        {
-            SafeSpawnZone nearestZone = null;
-            float nearestDistance = float.MaxValue;
-            foreach (SafeSpawnZone zone in zones)
-            {
-                float distance = (zone.SpawnPoint - position).sqrMagnitude;
-                if (distance < nearestDistance) { nearestDistance = distance; nearestZone = zone; }
-            }
-            return nearestZone;
         }
 
         private static int SpawnLoveBombMonsters(List<Vector3> cells, Transform root, GameObject smallMonster,
@@ -267,14 +292,14 @@ namespace MonsterConqueror.AI
                 {
                     CreateEnemy("Love_Bomb_Queen_1", group, throne.position, throne.position, 3f,
                         perceptionRange, perceptionAngle, biome.queen, queenHeight, ground,
-                        520, 6, 20, 2.1f, 300, 1.25f, 2.15f);
+                        QueenHp, QueenArmor, QueenDamage, 2.1f, 300, 1.25f, 2.15f);
                     occupied.Add(throne.position);
                     elites++;
                 }
                 else
                     elites += SpawnVariant(shuffled, cellSet, occupied, group, biome.queen, Mathf.Clamp(biome.queenCount, 0, 1),
                     tileSize, roamRadius, perceptionRange, perceptionAngle, ground,
-                    "Love_Bomb_Queen", queenHeight, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
+                    "Love_Bomb_Queen", queenHeight, QueenHp, QueenArmor, QueenDamage, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
                 elites += SpawnVariant(shuffled, cellSet, occupied, group, biome.guardian, biome.guardianCount,
                     tileSize, roamRadius, perceptionRange, perceptionAngle, ground,
                     "Love_Bomb_Guardian", towerHeight * 0.5f, 190, 5, 14, 1.8f, 90, 1.35f, 2f, 5f, random);
@@ -397,6 +422,10 @@ namespace MonsterConqueror.AI
             float configuredCooldown = 1.4f, int configuredReward = 25,
             float patrolSpeed = 1.8f, float chaseSpeed = 2f)
         {
+            var campaign = parent.GetComponentInParent<Campaign>();
+            int area = parent.name.StartsWith("Love_Bomb") ? 0 : parent.name == "Fungal_Enemies" ? 2 : 1;
+            bool boss = name.StartsWith("Love_Bomb_Queen") || name.StartsWith("GoblinBoss") || name.StartsWith("Fungi_Boss");
+            int level = boss || !campaign.Progress ? 1 : 1 + campaign.Progress.GetThreat(area) / 5;
             GameObject enemy = new GameObject(name);
             enemy.transform.SetParent(parent, false);
             enemy.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
@@ -449,7 +478,8 @@ namespace MonsterConqueror.AI
             CombatantHealth health = enemy.AddComponent<CombatantHealth>();
             int resolvedHealth = configuredHealth > 0 ? configuredHealth : Mathf.RoundToInt(height < 1.1f ? 45 : 75);
             int resolvedDefense = configuredDefense >= 0 ? configuredDefense : Mathf.RoundToInt(height < 1.1f ? 1 : 3);
-            health.Configure(resolvedHealth, resolvedDefense);
+            health.Configure(resolvedHealth + (level - 1) * 8, resolvedDefense);
+            configuredDamage += level - 1;
             enemy.AddComponent<MonsterConqueror.UI.EnemyHealthBar>().Configure(height);
             enemy.AddComponent<EnemyCombatAI>().Configure(configuredDamage, configuredReward, configuredCooldown,
                 height > 2.5f ? 2.6f : height > 1.4f ? 1.9f : 1.5f);
@@ -464,6 +494,20 @@ namespace MonsterConqueror.AI
             perception.Configure(perceptionRange, perceptionAngle);
             ForestEnemyFSM fsm = enemy.AddComponent<ForestEnemyFSM>();
             fsm.Configure(center, roamRadius, patrolSpeed, chaseSpeed);
+            var combat = enemy.GetComponent<EnemyCombatAI>();
+            combat.Campaign = campaign;
+            combat.Area = area;
+            combat.Level = level;
+            if (boss)
+                campaign.RegisterBoss(area, combat, prefab);
+            else
+            {
+                int baseDamage = configuredDamage - (level - 1);
+                campaign.RegisterMember(parent, area, combat, () =>
+                    CreateEnemy(name, parent, position, center, roamRadius, perceptionRange, perceptionAngle,
+                        prefab, height, ground, configuredHealth, configuredDefense, baseDamage,
+                        configuredCooldown, configuredReward, patrolSpeed, chaseSpeed));
+            }
         }
 
         private static GameObject FindPlayer()
@@ -526,38 +570,6 @@ namespace MonsterConqueror.AI
             return false;
         }
 
-        private static bool TryFindPlayerSpawn(
-            List<Vector3> forestCells,
-            HashSet<Vector2Int> forestCellSet,
-            Vector3 packCenter,
-            float tileSize,
-            float desiredDistance,
-            out NavMeshHit result)
-        {
-            Vector3 best = default;
-            float bestDistanceError = float.MaxValue;
-            bool found = false;
-            foreach (Vector3 candidate in forestCells)
-            {
-                float distance = HorizontalDistance(candidate, packCenter);
-                if (distance < 3f || distance > desiredDistance + 2f)
-                    continue;
-                if (!TrySampleForestPosition(candidate, tileSize, forestCellSet, out NavMeshHit hit))
-                    continue;
-
-                float error = Mathf.Abs(HorizontalDistance(hit.position, packCenter) - desiredDistance);
-                if (error < bestDistanceError)
-                {
-                    best = hit.position;
-                    bestDistanceError = error;
-                    found = true;
-                }
-            }
-
-            result = found ? new NavMeshHit { position = best } : default;
-            return found;
-        }
-
         private static bool TrySampleForestPosition(
             Vector3 candidate,
             float tileSize,
@@ -586,19 +598,6 @@ namespace MonsterConqueror.AI
             return Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
         }
 
-        private static void PlaceColliderOnGround(GameObject player, Vector3 groundPosition)
-        {
-            Collider playerCollider = player.GetComponentInChildren<Collider>();
-            if (playerCollider == null)
-            {
-                player.transform.position = groundPosition;
-                return;
-            }
-
-            float colliderBottomOffset = player.transform.position.y - playerCollider.bounds.min.y;
-            player.transform.position = groundPosition + Vector3.up * colliderBottomOffset;
-        }
-
         private static void SetupPlayerController(GameObject player)
         {
             CapsuleCollider oldCapsule = player.GetComponent<CapsuleCollider>();
@@ -609,6 +608,7 @@ namespace MonsterConqueror.AI
             if (controller == null)
                 controller = player.AddComponent<CharacterController>();
 
+            controller.skinWidth = .025f;
             controller.height = 2f;
             controller.radius = 0.45f;
             controller.center = Vector3.zero;

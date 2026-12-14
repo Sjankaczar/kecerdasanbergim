@@ -82,6 +82,7 @@ namespace MonsterConqueror.PCG
         private AudioSource areaMusic;
         private AudioClip[] areaTracks;
         private int[,] musicAreaMap;
+        private AreaPartitioner.PartitionResult currentPartition;
         private Transform musicPlayer;
 
         private void Awake()
@@ -322,8 +323,11 @@ namespace MonsterConqueror.PCG
                 LoveBombFlowers.Place(terrain, partition, features, config, loveBombBiome, currentSeed);
             }
 
-            // 10b. Dinding hologram transparan di perbatasan antar 3 area (batas map tetap memakai pagar).
-            AreaBarrierBuilder.Build(partition, heightmap, config, levelRoot, areaBarrierMaterial);
+            // Bake a continuous surface so opening a gate also opens agent paths.
+            currentPartition = partition;
+            for (int a = 0; a < 2; a++)
+                for (int b = a + 1; b < 3; b++)
+                    AreaBarrierBuilder.Build(partition, heightmap, config, levelRoot, areaBarrierMaterial, a, b)?.SetActive(false);
 
             totalVillages = features.villages.Count;
             totalOutposts = features.outposts.Count;
@@ -500,6 +504,8 @@ namespace MonsterConqueror.PCG
             if (navMeshSurface != null)
             {
                 navMeshSurface.BuildNavMesh();
+                foreach (Transform child in levelRoot)
+                    if (child.name.StartsWith("Gate_")) child.gameObject.SetActive(true);
                 Debug.Log("[WorldGenerator] Runtime NavMesh berhasil di-bake!");
                 ForestEnemySpawner.Spawn(
                     forestSpawnPoints,
@@ -531,7 +537,9 @@ namespace MonsterConqueror.PCG
                     villageSpawnPoints,
                     goblinBossPrefab,
                     goblinBossPosition,
-                    loveBombBiome
+                    loveBombBiome,
+                    point => AreaPartitioner.GetAreaAt(new Vector2(point.x, point.z) / config.tileSize,
+                        currentPartition.seeds, config, currentPartition.warpOffsets)
                 );
                 BindMapPlayer();
             }
