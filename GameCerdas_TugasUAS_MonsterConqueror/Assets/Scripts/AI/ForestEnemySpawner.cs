@@ -639,6 +639,8 @@ namespace MonsterConqueror.AI
                 player.AddComponent<MonsterConqueror.UI.PlayerStatusHUD>();
             if (player.GetComponent<MonsterConqueror.UI.PauseMenu>() == null)
                 player.AddComponent<MonsterConqueror.UI.PauseMenu>();
+            if (player.GetComponent<MonsterConqueror.UI.UpgradePanel>() == null)
+                player.AddComponent<MonsterConqueror.UI.UpgradePanel>();
         }
 
         private static Material GetEnemyMaterial()

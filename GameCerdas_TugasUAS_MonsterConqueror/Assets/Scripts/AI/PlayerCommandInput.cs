@@ -13,7 +13,8 @@ namespace MonsterConqueror.AI
         public event Action CommandMenuRequested;
         private void Update()
         {
-            if (Time.timeScale <= 0f || GetComponent<CombatantHealth>()?.IsDead == true) return;
+            if (Time.timeScale <= 0f || GetComponent<CombatantHealth>()?.IsDead == true ||
+                MonsterConqueror.UI.UpgradePanel.Open) return;
 #if ENABLE_INPUT_SYSTEM
             if (Keyboard.current != null)
             {

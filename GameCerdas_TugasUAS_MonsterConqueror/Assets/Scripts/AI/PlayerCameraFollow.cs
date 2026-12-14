@@ -119,6 +119,11 @@ namespace MonsterConqueror.AI
 
         private void ReadOrbitInput()
         {
+            if (MonsterConqueror.UI.UpgradePanel.Open)
+            {
+                if (orbitHeld) EndOrbit();
+                return;
+            }
             ReadMouse(out bool held, out Vector2 mouseDelta, out float scroll);
             held &= Application.isFocused;
             if (held && !orbitHeld)

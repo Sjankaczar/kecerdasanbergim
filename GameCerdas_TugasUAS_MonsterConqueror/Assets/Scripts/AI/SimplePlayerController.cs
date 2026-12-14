@@ -35,6 +35,13 @@ namespace MonsterConqueror.AI
         {
             if (GetComponent<CombatantHealth>()?.IsDead == true)
                 return;
+            if (MonsterConqueror.UI.UpgradePanel.Open)
+            {
+                if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
+                else verticalVelocity += gravity * Time.deltaTime;
+                controller.Move(Vector3.up * verticalVelocity * Time.deltaTime);
+                return;
+            }
             if (viewTransform == null)
             {
                 Camera viewCamera = Camera.main;

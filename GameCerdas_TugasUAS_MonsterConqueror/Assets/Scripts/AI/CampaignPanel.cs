@@ -12,10 +12,23 @@ namespace MonsterConqueror.AI
         bool developer;
         int area;
         Vector2 scroll;
+        Texture2D panelTexture;
+        Texture2D companyCardNormal;
+        Texture2D companyCardSelected;
+        Texture2D[] companyBossArt = new Texture2D[3];
+        GUIStyle companyTitle, companyCaption;
         void Start()
         {
             game = GetComponent<Campaign>();
             data = game.Progress;
+            panelTexture = Resources.Load<Texture2D>("UI/CompanionPanel");
+            companyCardNormal = Resources.Load<Texture2D>("UI/CompanyCards/CardNormal");
+            companyCardSelected = Resources.Load<Texture2D>("UI/CompanyCards/CardSelected");
+            string[] portraitNames = { "BossLoveBomb", "BossGoblin", "BossFungi" };
+            for (int i = 0; i < 3; i++)
+            {
+                companyBossArt[i] = Resources.Load<Texture2D>($"UI/CompanyCards/{portraitNames[i]}");
+            }
             input = data.GetComponent<PlayerCommandInput>();
             input.CommandMenuRequested += Roster;
         }
@@ -25,6 +38,7 @@ namespace MonsterConqueror.AI
             Open = false;
         }
         void Roster() => Toggle(false);
+        public static void ClosePanel() => Open = false;
         void Toggle(bool dev)
         {
             Open = !Open || developer != dev;
@@ -33,6 +47,11 @@ namespace MonsterConqueror.AI
         }
         void Update()
         {
+            if (MonsterConqueror.UI.UpgradePanel.Open)
+            {
+                Open = false;
+                return;
+            }
             if (!data || Time.timeScale == 0 || data.GetComponent<CombatantHealth>().IsDead)
             {
                 Open = false;
@@ -90,12 +109,35 @@ namespace MonsterConqueror.AI
                 !string.IsNullOrEmpty(prompt) ? prompt : Time.time < game.NoticeUntil ? game.Notice :
                 !data.IsZoneUnlocked(1) ? "Defeat the Love Bomb Queen" :
                 !data.IsZoneUnlocked(2) ? "Defeat the Goblin Boss" : "Recruit the Fungi Boss";
-            GUI.Box(new Rect(Screen.width/2f-190, Screen.height-74,380,58),
-                status + (data.Completed ? "\n[Q] Roster" : "\n[Q] Roster    [F3] Developer") +
-                (ally ? $"\n{Campaign.Names[ally.Area]}    {ally.Health.CurrentHealth} HP    {ally.Command} / {ally.Action}" : ""));
-            if (!Open) return;
-            float height = Mathf.Min(Screen.height - 90, developer ? 580 : 340);
-            GUILayout.BeginArea(new Rect(Screen.width/2f-195,(Screen.height-height)/2,390,height),GUI.skin.window);
+            if (!Open)
+            {
+                GUI.Box(new Rect(Screen.width/2f-190, Screen.height-74,380,58),
+                    status + (data.Completed ? "\n[Q] Roster" : "\n[Q] Roster    [F3] Developer") +
+                    (ally ? $"\n{Campaign.Names[ally.Area]}    {ally.Health.CurrentHealth} HP    {ally.Command} / {ally.Action}" : ""));
+                return;
+            }
+
+            float panelWidth = Mathf.Min(Screen.width * 1.02f, 1900f);
+            float panelHeight = Mathf.Min(Screen.height * 1.02f, panelWidth * 756f / 1344f);
+            panelWidth = panelHeight * 1344f / 756f;
+            const float panelScale = 1.2f;
+            panelWidth *= panelScale;
+            panelHeight *= panelScale;
+            Rect panelRect = new Rect((Screen.width-panelWidth)/2f,
+                (Screen.height-panelHeight)/2f + Screen.height * 0.035f,
+                panelWidth, panelHeight);
+            if (panelTexture) GUI.DrawTexture(panelRect, panelTexture, ScaleMode.StretchToFill, true);
+
+            float height = Mathf.Min(panelHeight * 0.68f, developer ? 580f : 340f);
+            float width = Mathf.Min(panelWidth * 0.58f, 620f);
+            if (!developer)
+            {
+                DrawCompanyCards(panelRect, ally);
+                return;
+            }
+            Rect contentRect = new Rect((Screen.width-width)/2f,
+                panelRect.y + panelHeight * 0.22f, width, height);
+            GUILayout.BeginArea(contentRect, GUIStyle.none);
             scroll = GUILayout.BeginScrollView(scroll);
             GUILayout.Label(developer ? "DEVELOPER   /   SESSION" : "COMPANIONS   /   ACTIVE ROSTER");
             if (developer && !data.Completed) Developer();
@@ -120,6 +162,94 @@ namespace MonsterConqueror.AI
             GUILayout.EndScrollView();
             if (Button("Close")) Open = false;
             GUILayout.EndArea();
+        }
+        void DrawCompanyCards(Rect panelRect, Companion ally)
+        {
+            float cardHeight = Mathf.Min(panelRect.height * 0.72f, Screen.height * 0.49f);
+            float cardWidth = cardHeight * 0.675f;
+            float gap = cardWidth * 0.10f;
+            float totalWidth = cardWidth * 3f + gap * 2f;
+            float startX = panelRect.center.x - totalWidth * 0.5f;
+            float y = panelRect.center.y - cardHeight * 0.5f;
+            if (companyTitle == null)
+            {
+                companyTitle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontStyle = FontStyle.Bold,
+                    wordWrap = true
+                };
+                companyCaption = new GUIStyle(companyTitle);
+            }
+            float scale = cardWidth / 220f;
+            companyTitle.fontSize = Mathf.RoundToInt(16f * scale);
+            SetTextColorForAllStates(companyTitle, new Color(.22f, .15f, .09f));
+            companyCaption.fontSize = Mathf.RoundToInt(11f * scale);
+            SetTextColorForAllStates(companyCaption, new Color(.35f, .27f, .17f));
+            GUI.Label(new Rect(panelRect.center.x - panelRect.width * .22f,
+                panelRect.y + panelRect.height * .095f, panelRect.width * .44f,
+                panelRect.height * .07f), "COMPANIONS", companyTitle);
+            int[] cardAreas = { 1, 0, 2 };
+            for (int i = 0; i < 3; i++)
+            {
+                int area = cardAreas[i];
+                Rect card = new Rect(startX + i * (cardWidth + gap), y, cardWidth, cardHeight);
+                bool hovered = card.Contains(Event.current.mousePosition);
+                bool available = data.IsBossInRoster(area);
+                if (GUI.Button(card, GUIContent.none, GUIStyle.none) && available)
+                    game.Select(area);
+
+                bool selected = hovered || (ally && ally.Area == area);
+                Texture2D frame = selected ? companyCardSelected : companyCardNormal;
+                if (frame) GUI.DrawTexture(card, frame, ScaleMode.StretchToFill, true);
+                else GUI.Box(card, GUIContent.none);
+
+                if (!available) GUI.color = new Color(1f, 1f, 1f, .72f);
+                Texture2D art = companyBossArt[area];
+                if (art)
+                {
+                    Rect artArea = new Rect(card.x + card.width * .13f, card.y + card.height * .10f,
+                        card.width * .74f, card.height * .59f);
+                    float fit = Mathf.Min(artArea.width / art.width, artArea.height / art.height);
+                    Vector2 size = new Vector2(art.width * fit, art.height * fit);
+                    Rect artRect = new Rect(artArea.center.x - size.x * .5f,
+                        artArea.center.y - size.y * .5f, size.x, size.y);
+                    GUI.DrawTexture(artRect, art, ScaleMode.StretchToFill, true);
+                }
+                GUI.color = Color.white;
+
+                GUI.Label(new Rect(card.x + card.width * .10f, card.y + card.height * .75f,
+                    card.width * .80f, card.height * .12f), Campaign.Names[area], companyTitle);
+                string state = available ? (ally && ally.Area == area ? "ACTIVE" : "RECRUITED") : "NOT RECRUITED";
+                GUI.Label(new Rect(card.x + card.width * .10f, card.y + card.height * .83f,
+                    card.width * .80f, card.height * .09f), state, companyCaption);
+            }
+            if (ally)
+            {
+                float controlsWidth = Mathf.Min(panelRect.width * .64f, 680f);
+                Rect controls = new Rect(panelRect.center.x - controlsWidth * .5f,
+                    y + cardHeight + 6f, controlsWidth, panelRect.height * .12f);
+                GUILayout.BeginArea(controls);
+                GUILayout.BeginHorizontal();
+                foreach (Companion.Order command in System.Enum.GetValues(typeof(Companion.Order)))
+                    if (Button(command.ToString())) ally.Command = command;
+                if (Button("Dismiss")) game.Select(-1);
+                GUILayout.EndHorizontal();
+                GUILayout.EndArea();
+            }
+            if (GUI.Button(new Rect(panelRect.xMax - 100f, panelRect.yMax - 54f, 76f, 30f), "Close"))
+                Open = false;
+        }
+        static void SetTextColorForAllStates(GUIStyle style, Color color)
+        {
+            style.normal.textColor = color;
+            style.hover.textColor = color;
+            style.active.textColor = color;
+            style.focused.textColor = color;
+            style.onNormal.textColor = color;
+            style.onHover.textColor = color;
+            style.onActive.textColor = color;
+            style.onFocused.textColor = color;
         }
         static void Row(string label, float value, float step, System.Action<float> change)
         {

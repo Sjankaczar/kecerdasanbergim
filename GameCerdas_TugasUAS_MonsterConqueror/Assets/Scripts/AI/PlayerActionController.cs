@@ -31,7 +31,7 @@ namespace MonsterConqueror.AI
         private void Awake() { stats = GetComponent<PlayerRuntimeStats>(); character = GetComponent<CharacterController>(); }
         private void Update()
         {
-            if (Time.timeScale <= 0f || CampaignPanel.Open) return;
+            if (Time.timeScale <= 0f || CampaignPanel.Open || MonsterConqueror.UI.UpgradePanel.Open) return;
             if (GetComponent<CombatantHealth>()?.IsDead == true) return;
             if (AttackPressedThisFrame() || Pressed(Key.J, 0)) Attack(false);
             if (Pressed(Key.K, 1)) Attack(true);
@@ -46,6 +46,7 @@ namespace MonsterConqueror.AI
             if (!stats.SpendStamina(staminaCost)) return;
             float range = heavy ? attackRange * 1.2f : attackRange;
             int damage = heavy ? Mathf.RoundToInt(stats.Attack * 1.8f) : stats.Attack;
+            if (Random.value < stats.CriticalChance) damage *= 2;
             float attackDuration = Mathf.Max(attackCooldown, attackStartup + activeWindow + recovery) / stats.AttackSpeed;
             nextAttack = Time.time + attackDuration;
             GameSounds.Play(Cue.Attack);

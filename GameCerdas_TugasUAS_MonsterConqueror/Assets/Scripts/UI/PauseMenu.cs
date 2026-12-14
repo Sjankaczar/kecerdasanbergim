@@ -207,6 +207,7 @@ namespace MonsterConqueror.UI
 
             if (value)
             {
+                UpgradePanel.ClosePanel();
                 HideOtherCanvases();
                 CapturePausedWorld();
                 if (overlay != null) overlay.SetActive(true);
