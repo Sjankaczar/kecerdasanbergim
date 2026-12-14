@@ -34,6 +34,7 @@ namespace MonsterConqueror.AI
             {
                 total -= ExperienceToNextLevel;
                 Level++;
+                GameSounds.Play(Cue.Level);
                 ExperienceToNextLevel = startingXpToNextLevel + (Level - 1) * xpGrowthPerLevel;
             }
 

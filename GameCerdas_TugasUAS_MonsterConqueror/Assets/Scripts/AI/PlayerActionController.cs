@@ -16,6 +16,7 @@ namespace MonsterConqueror.AI
         [SerializeField, Min(0f)] private float attackStartup = 0.12f;
         [SerializeField, Min(0f)] private float activeWindow = 0.08f;
         [SerializeField, Min(0f)] private float recovery = 0.35f;
+        [SerializeField, Min(0f)] private float lightStaminaCost = 10f;
         [SerializeField, Min(0f)] private float heavyStaminaCost = 30f;
         [SerializeField, Min(0f)] private float dodgeStaminaCost = 25f;
         [SerializeField, Min(0.1f)] private float dodgeDistance = 3f;
@@ -30,9 +31,9 @@ namespace MonsterConqueror.AI
         private void Awake() { stats = GetComponent<PlayerRuntimeStats>(); character = GetComponent<CharacterController>(); }
         private void Update()
         {
-            if (Time.timeScale <= 0f) return;
+            if (Time.timeScale <= 0f || CampaignPanel.Open) return;
             if (GetComponent<CombatantHealth>()?.IsDead == true) return;
-            if (Pressed(Key.J, 0)) Attack(false);
+            if (AttackPressedThisFrame() || Pressed(Key.J, 0)) Attack(false);
             if (Pressed(Key.K, 1)) Attack(true);
             if (DodgePressedThisFrame()) BeginDodge();
             if (Time.time < dodgeUntil && character != null)
@@ -41,11 +42,13 @@ namespace MonsterConqueror.AI
         private void Attack(bool heavy)
         {
             if (Time.time < nextAttack || stats == null) return;
-            if (heavy && !stats.SpendStamina(heavyStaminaCost)) return;
+            float staminaCost = heavy ? heavyStaminaCost : lightStaminaCost;
+            if (!stats.SpendStamina(staminaCost)) return;
             float range = heavy ? attackRange * 1.2f : attackRange;
             int damage = heavy ? Mathf.RoundToInt(stats.Attack * 1.8f) : stats.Attack;
             float attackDuration = Mathf.Max(attackCooldown, attackStartup + activeWindow + recovery) / stats.AttackSpeed;
             nextAttack = Time.time + attackDuration;
+            GameSounds.Play(Cue.Attack);
             StartCoroutine(ResolveAttack(range, damage, stats.AttackSpeed));
         }
         private IEnumerator ResolveAttack(float range, int damage, float attackSpeed)
@@ -58,7 +61,7 @@ namespace MonsterConqueror.AI
             foreach (var hit in hits)
             {
                 var health = hit.GetComponentInParent<CombatantHealth>();
-                if (health == null || health.gameObject == gameObject || health.IsDead || health.CompareTag("Player")) continue;
+                if (health == null || !health.GetComponent<EnemyCombatAI>() || health.gameObject == gameObject || health.IsDead || health.CompareTag("Player")) continue;
                 Vector3 to = health.transform.position - transform.position;
                 if (to.sqrMagnitude > range * range || Vector3.Dot(transform.forward, to.normalized) < -0.1f) continue;
                 if (to.sqrMagnitude < bestDistance) { best = health; bestDistance = to.sqrMagnitude; }
@@ -100,6 +103,19 @@ namespace MonsterConqueror.AI
 #endif
 #if ENABLE_LEGACY_INPUT_MANAGER
             return Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl);
+#else
+            return false;
+#endif
+        }
+
+        private static bool AttackPressedThisFrame()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var mouse = Mouse.current;
+            if (mouse != null) return mouse.leftButton.wasPressedThisFrame;
+#endif
+#if ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetMouseButtonDown(0);
 #else
             return false;
 #endif

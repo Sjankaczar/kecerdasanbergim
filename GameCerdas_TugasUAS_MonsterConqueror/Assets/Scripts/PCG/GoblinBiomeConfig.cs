@@ -48,7 +48,6 @@ namespace MonsterConqueror.PCG
             float tile = Mathf.Max(0.01f, world.tileSize);
             float minSpacing = treeSpacing / tile;
             float minSpacingSqr = minSpacing * minSpacing;
-            const int targetTreeCount = 20;
             // Scatter across the full Goblin territory instead of filling only forest patches.
             List<Vector2Int> territoryCells = new List<Vector2Int>();
             for (int z = 1; z < areas.GetLength(1) - 1; z++)
@@ -56,6 +55,9 @@ namespace MonsterConqueror.PCG
                     if (areas[x, z] == territoryAreaId)
                         territoryCells.Add(new Vector2Int(x, z));
             Shuffle(territoryCells, random);
+            // Scale the population with the size of the Goblin region so larger worlds
+            // do not keep the old fixed limit of only 20 trees.
+            int targetTreeCount = Mathf.Clamp(Mathf.CeilToInt(territoryCells.Count / 50f), 20, 100);
             int placedCount = PlaceTreeCandidates(territoryCells, areas, features, heights, world, root,
                 random, placed, minSpacing, minSpacingSqr, targetTreeCount);
 

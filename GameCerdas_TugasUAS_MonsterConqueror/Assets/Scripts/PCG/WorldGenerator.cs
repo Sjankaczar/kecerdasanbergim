@@ -10,7 +10,8 @@ namespace MonsterConqueror.PCG
     /// <summary>
     /// Controller utama Procedural Content Generation (PCG) untuk dunia Monster Conqueror.
     /// Mengorkestrasi pembuatan medan miring kontinu, partisi 3 area saling terhubung,
-    /// penempatan desa, hutan dengan morphological closing, posko penjagaan, dan jaringan jalan A*.
+    /// penempatan desa, hutan dengan morphological closing, posko penjagaan, jaringan jalan A*,
+    /// serta barrier hologram transparan di perbatasan antar area.
     /// </summary>
     public class WorldGenerator : MonoBehaviour
     {
@@ -52,6 +53,10 @@ namespace MonsterConqueror.PCG
         [Header("Goblin Biome")]
         [SerializeField] private GoblinBiomeConfig goblinBiome;
 
+        [Header("Area Barrier (Hologram)")]
+        [Tooltip("Material opsional untuk dinding hologram. Kosongkan agar material dibuat otomatis dari shader bawaan.")]
+        [SerializeField] private Material areaBarrierMaterial;
+
         [Header("Navigation (Optional)")]
         [SerializeField] private NavMeshSurface navMeshSurface;
 
@@ -77,6 +82,7 @@ namespace MonsterConqueror.PCG
         private AudioSource areaMusic;
         private AudioClip[] areaTracks;
         private int[,] musicAreaMap;
+        private AreaPartitioner.PartitionResult currentPartition;
         private Transform musicPlayer;
 
         private void Awake()
@@ -309,6 +315,12 @@ namespace MonsterConqueror.PCG
                 LoveBombFlowers.Place(terrain, partition, features, config, loveBombBiome, currentSeed);
             }
 
+            // Bake a continuous surface so opening a gate also opens agent paths.
+            currentPartition = partition;
+            for (int a = 0; a < 2; a++)
+                for (int b = a + 1; b < 3; b++)
+                    AreaBarrierBuilder.Build(partition, heightmap, config, levelRoot, areaBarrierMaterial, a, b)?.SetActive(false);
+
             totalVillages = features.villages.Count;
             totalOutposts = features.outposts.Count;
 
@@ -484,6 +496,8 @@ namespace MonsterConqueror.PCG
             if (navMeshSurface != null)
             {
                 navMeshSurface.BuildNavMesh();
+                foreach (Transform child in levelRoot)
+                    if (child.name.StartsWith("Gate_")) child.gameObject.SetActive(true);
                 Debug.Log("[WorldGenerator] Runtime NavMesh berhasil di-bake!");
                 ForestEnemySpawner.Spawn(
                     forestSpawnPoints,
@@ -517,7 +531,9 @@ namespace MonsterConqueror.PCG
                     villageSpawnPoints,
                     goblinBossPrefab,
                     goblinBossPosition,
-                    loveBombBiome
+                    loveBombBiome,
+                    point => AreaPartitioner.GetAreaAt(new Vector2(point.x, point.z) / config.tileSize,
+                        currentPartition.seeds, config, currentPartition.warpOffsets)
                 );
                 BindMapPlayer();
             }

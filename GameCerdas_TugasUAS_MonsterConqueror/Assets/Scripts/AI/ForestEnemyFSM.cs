@@ -60,6 +60,8 @@ namespace MonsterConqueror.AI
             if (agent == null || !agent.isOnNavMesh)
                 return;
 
+            var boss = GetComponent<BossEncounter>();
+            if (boss && boss.State != BossEncounter.Phase.Hunting) return;
             // Transisi prioritas: terlihat -> Chase; target hilang -> Search.
             if (perception != null && perception.CanSeeTarget)
             {

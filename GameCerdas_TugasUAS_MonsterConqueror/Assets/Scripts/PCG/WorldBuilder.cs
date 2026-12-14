@@ -7,7 +7,7 @@ namespace MonsterConqueror.PCG
     /// Melakukan instansiasi objek-objek fisik ke scene:
     /// 1. Bangunan-bangunan desa
     /// 2. Bangunan posko penjagaan + pagar pelindung posko
-    /// 3. Pagar keliling batas dunia (World Boundary Fence)
+    /// 3. Tebing keliling dunia
     /// </summary>
     public static class WorldBuilder
     {
@@ -199,49 +199,8 @@ namespace MonsterConqueror.PCG
             }
 
             // ==========================================
-            // 3. PAGAR KELILING BATAS DUNIA (BORDER FENCE)
-            // ==========================================
-            if (config.spawnBoundaryFence && (fencePrefab != null || roseFencePrefab != null))
-            {
-                GameObject boundaryRoot = new GameObject("World_Boundary_Fences");
-                boundaryRoot.transform.SetParent(parent, false);
-
-                const int step = 2; // Jarak antar titik tengah pagar dalam satuan grid.
-
-                // Batas Selatan (Z = 1) & Utara (Z = height - 2)
-                for (int x = 1; x < width - 1; x += step)
-                {
-                    PlaceBoundaryFence(x, 1, 0f, 0f);
-                    PlaceBoundaryFence(x, height - 2, 0f, 180f);
-                }
-
-                // Batas Barat (X = 1) & Timur (X = width - 2)
-                for (int z = 1; z < height - 1; z += step)
-                {
-                    PlaceBoundaryFence(1, z, 90f, 90f);
-                    PlaceBoundaryFence(width - 2, z, 90f, -90f);
-                }
-
-                void PlaceBoundaryFence(int x, int z, float standardAngle, float roseAngle)
-                {
-                    bool useRoseFence = roseFencePrefab != null && areaMap != null &&
-                        areaMap[x, z] == loveBombBiome.territoryAreaId;
-                    GameObject prefab = useRoseFence ? roseFencePrefab : fencePrefab;
-                    if (prefab == null)
-                        return;
-
-                    float y = HeightmapGenerator.GetInterpolatedHeight(heightmap, x, z);
-                    var position = new Vector3(x * tileSize, y, z * tileSize);
-                    Quaternion rotation = Quaternion.Euler(0f, useRoseFence ? roseAngle : standardAngle, 0f);
-                    GameObject fence = Object.Instantiate(prefab, position, rotation, boundaryRoot.transform);
-                    if (useRoseFence)
-                    {
-                        Vector3 scale = fence.transform.localScale;
-                        scale.x *= step * tileSize / 2f;
-                        fence.transform.localScale = scale;
-                    }
-                }
-            }
+            if (config.spawnBoundaryFence)
+                Canyon.Build(width, height, tileSize, heightmap, parent);
         }
 
         /// <summary>
