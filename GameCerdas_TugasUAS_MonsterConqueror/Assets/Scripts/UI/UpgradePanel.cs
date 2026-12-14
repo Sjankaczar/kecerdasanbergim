@@ -20,7 +20,11 @@ namespace MonsterConqueror.UI
         };
         private static readonly string[] Names =
             { "STRENGTH", "AGILITY", "VITALITY", "INTELLIGENCE", "DEFENSE", "LUCK" };
-        private static readonly string[] Icons = { "ATK", "SPD", "HP", "STA", "DEF", "CRT" };
+        private static readonly string[] IconPaths =
+        {
+            "UI/Upgrade/IconStrength", "UI/Upgrade/IconAgility", "UI/Upgrade/IconVitality",
+            "UI/Upgrade/IconIntelligence", "UI/Upgrade/IconDefense", "UI/Upgrade/IconLuck"
+        };
         private static readonly int[] BaseCosts = { 3, 3, 4, 3, 4, 5 };
         private static readonly Color Ink = new Color(.25f, .17f, .09f);
         private static readonly Color Green = new Color(.18f, .43f, .16f);
@@ -41,6 +45,7 @@ namespace MonsterConqueror.UI
         private Sprite upgradeSprite;
         private Sprite closeSprite;
         private Sprite upgradeAllSprite;
+        private readonly Sprite[] attributeSprites = new Sprite[6];
         private CursorLockMode previousCursorLock;
         private bool previousCursorVisible;
 
@@ -102,6 +107,8 @@ namespace MonsterConqueror.UI
             upgradeSprite = LoadSprite("UI/Upgrade/UpgradeButton");
             closeSprite = LoadSprite("UI/Upgrade/UpgradeClose");
             upgradeAllSprite = LoadSprite("UI/Upgrade/UpgradeAll");
+            for (int i = 0; i < attributeSprites.Length; i++)
+                attributeSprites[i] = LoadSprite(IconPaths[i]);
             Sprite panelSprite = LoadSprite("UI/Upgrade/UpgradePanel");
 
             canvasObject = new GameObject("UpgradeCanvas", typeof(RectTransform), typeof(Canvas),
@@ -159,15 +166,22 @@ namespace MonsterConqueror.UI
             float left = 151f + column * 352f;
             float top = 253f + row * 190f;
 
-            Text icon = AddText(parent, Names[index] + "Icon", Icons[index], 18, new Color(.42f, .3f, .16f));
-            SetDesignRect(icon.rectTransform, left + 12, top + 20, 82, 82);
+            GameObject iconObject = new GameObject(Names[index] + "Icon", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            iconObject.transform.SetParent(parent, false);
+            Image icon = iconObject.GetComponent<Image>();
+            icon.sprite = attributeSprites[index];
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            // Keep the icon centered in its 82x82 frame while reducing its visible size.
+            SetDesignRect(icon.rectTransform, left + 28, top + (row == 1 ? 15 : 36), 57, 57);
 
             Text name = AddText(parent, Names[index] + "Name", Names[index], 18, Ink, TextAnchor.MiddleLeft);
-            SetDesignRect(name.rectTransform, left + 110, top + 15, 220, 27);
+            SetDesignRect(name.rectTransform, left + 110, top + (row == 1 ? 5 : 25), 220, 27);
             levelTexts[index] = AddText(parent, Names[index] + "Level", "LV. 1  →  LV. 2", 16, Ink, TextAnchor.MiddleLeft);
-            SetDesignRect(levelTexts[index].rectTransform, left + 110, top + 42, 216, 22);
+            SetDesignRect(levelTexts[index].rectTransform, left + 110, top + (row == 1 ? 32 : 52), 216, 22);
             valueTexts[index] = AddText(parent, Names[index] + "Value", "+0 → +0", 14, Ink, TextAnchor.MiddleLeft);
-            SetDesignRect(valueTexts[index].rectTransform, left + 110, top + 64, 216, 20);
+            SetDesignRect(valueTexts[index].rectTransform, left + 110, top + (row == 1 ? 54 : 74), 216, 20);
 
             costTexts[index] = AddText(parent, Names[index] + "Cost", "BONE  3", 12, Ink, TextAnchor.MiddleLeft);
             SetDesignRect(costTexts[index].rectTransform, left + 20, top + (row == 1 ? 97 : 120), 158, 18);
