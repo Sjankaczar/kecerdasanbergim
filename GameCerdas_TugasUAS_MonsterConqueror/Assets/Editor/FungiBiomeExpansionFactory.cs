@@ -57,7 +57,7 @@ public static class FungiBiomeExpansionFactory
         GameObject paving = CreatePaving(stem, purple, teal);
         GameObject[] benches = { CreateBench(stem, moss, purple) };
         GameObject[] cover = { CreateCover("Fungi_GlowingGroundCover_01", moss, teal), CreateCover("Fungi_GlowingGroundCover_02", moss, lavender) };
-        GameObject spores = CreateSporeVfx(teal);
+        GameObject spores = CreateSporeVfx(CreateSporeMaterial());
         GameObject guardian = CreateGuardian(bogSource, BuildBossController());
 
         config.arenaPaving = paving;
@@ -170,6 +170,26 @@ public static class FungiBiomeExpansionFactory
         GameObject result = PrefabUtility.SaveAsPrefabAsset(root, path);
         Object.DestroyImmediate(root);
         return result;
+    }
+
+    private static Material CreateSporeMaterial()
+    {
+        const string path = Materials + "/Mat_Fungi_SporeParticles.mat";
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material != null) return material;
+        Shader shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (shader == null) shader = Shader.Find("Particles/Standard Unlit");
+        if (shader == null) return AssetDatabase.LoadAssetAtPath<Material>(Materials + "/Mat_Fungi_BioluminescentTeal.mat");
+        material = new Material(shader) { name = "Mat_Fungi_SporeParticles", renderQueue = 3000 };
+        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
+        if (material.HasProperty("_Color")) material.SetColor("_Color", Color.white);
+        if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 1f);
+        if (material.HasProperty("_Blend")) material.SetFloat("_Blend", 0f);
+        if (material.HasProperty("_ZWrite")) material.SetFloat("_ZWrite", 0f);
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        AssetDatabase.CreateAsset(material, path);
+        return material;
     }
 
     private static GameObject CreateGuardian(GameObject source, RuntimeAnimatorController controller)
