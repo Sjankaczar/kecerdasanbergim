@@ -2,12 +2,17 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using MonsterConqueror.UI;
 
 namespace MonsterConqueror.AI
 {
     public sealed class Campaign : MonoBehaviour
     {
         public static readonly string[] Names = { "Love Bomb Queen", "Goblin Boss", "Fungi Boss" };
+        [Header("Material drop chances per defeated enemy")]
+        [SerializeField, Range(0f, 1f)] private float boneDropChance = .70f;
+        [SerializeField, Range(0f, 1f)] private float meatDropChance = .45f;
+        [SerializeField, Range(0f, 1f)] private float hideDropChance = .25f;
         public Func<Vector3,int> AreaAt;
         public DeveloperProgressState Progress { get; private set; }
         public Companion Ally { get; private set; }
@@ -17,6 +22,7 @@ namespace MonsterConqueror.AI
         Transform world;
         public string Notice { get; private set; }
         public float NoticeUntil { get; private set; }
+        private ItemNotificationUI itemNotifications;
 
         public void Begin(GameObject player, Transform parent)
         {
@@ -25,6 +31,8 @@ namespace MonsterConqueror.AI
             world = parent;
             if (!player.GetComponent<GameSounds>()) player.AddComponent<GameSounds>();
             gameObject.AddComponent<CampaignPanel>();
+            itemNotifications = GetComponent<ItemNotificationUI>();
+            if (!itemNotifications) itemNotifications = gameObject.AddComponent<ItemNotificationUI>();
             Refresh();
         }
 
@@ -33,6 +41,8 @@ namespace MonsterConqueror.AI
             models[area] = model;
             Bosses[area] = enemy.gameObject.AddComponent<BossEncounter>();
             Bosses[area].Init(this, area);
+            var health = enemy.GetComponent<CombatantHealth>();
+            if (health != null) health.Died += _ => RollMaterialDrops();
         }
 
         public void RegisterMember(Transform group, int area, EnemyCombatAI enemy, Action recreate)
@@ -44,15 +54,42 @@ namespace MonsterConqueror.AI
             {
                 if (!Progress || Progress.Completed) return;
                 Progress.AdjustThreat(area, 1);
+<<<<<<< HEAD
                 Progress.AddMaterials(1);
                 MeatPickup.Spawn(transform, enemy.transform.position);
                 GameSounds.Play(Cue.Pickup);
+=======
+                RollMaterialDrops();
+>>>>>>> 76a50b57773e6cb5e55b2844ae398bc65d0b2d8a
                 if (members.Count == 0) return;
                 foreach (var other in group.GetComponentsInChildren<EnemyCombatAI>(true))
                     if (!other.GetComponent<BossEncounter>() && !other.GetComponent<CombatantHealth>().IsDead) return;
                 StartCoroutine(Respawn(group, members));
             };
-            if (Progress) enemy.gameObject.SetActive(Progress.IsZoneUnlocked(area));
+            // Keep regular enemies present in every biome from the start. Zone unlocks
+            // continue to control access through gates and boss encounters.
+            if (Progress) enemy.gameObject.SetActive(!Progress.Completed);
+        }
+
+        private void RollMaterialDrops()
+        {
+            if (!Progress || Progress.Completed) return;
+
+            int bones = UnityEngine.Random.value < boneDropChance ? 1 : 0;
+            int meat = UnityEngine.Random.value < meatDropChance ? 1 : 0;
+            int hide = UnityEngine.Random.value < hideDropChance ? 1 : 0;
+            if (bones + meat + hide == 0) return;
+
+            Progress.AddBoneMaterials(bones);
+            Progress.AddMeatMaterials(meat);
+            Progress.AddHideMaterials(hide);
+            GameSounds.Play(Cue.Pickup);
+            if (itemNotifications)
+            {
+                if (bones > 0) itemNotifications.Show("BONE MATERIAL", bones);
+                if (meat > 0) itemNotifications.Show("MEAT", meat);
+                if (hide > 0) itemNotifications.Show("HIDE", hide);
+            }
         }
 
         IEnumerator Respawn(Transform group, List<Action> members)
@@ -117,8 +154,8 @@ namespace MonsterConqueror.AI
             foreach (var enemy in GetComponentsInChildren<EnemyCombatAI>(true))
             {
                 var boss = enemy.GetComponent<BossEncounter>();
-                bool active = !Progress.Completed && Progress.IsZoneUnlocked(enemy.Area)
-                    && (!boss || !Progress.IsBossRecruited(enemy.Area));
+                bool active = !Progress.Completed && (!boss ||
+                    (Progress.IsZoneUnlocked(enemy.Area) && !Progress.IsBossRecruited(enemy.Area)));
                 enemy.gameObject.SetActive(active);
             }
             if (Ally && !Progress.IsBossInRoster(Ally.Area)) Select(-1);

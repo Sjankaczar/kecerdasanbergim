@@ -25,6 +25,10 @@ namespace MonsterConqueror.UI
             "UI/Upgrade/IconStrength", "UI/Upgrade/IconAgility", "UI/Upgrade/IconVitality",
             "UI/Upgrade/IconIntelligence", "UI/Upgrade/IconDefense", "UI/Upgrade/IconLuck"
         };
+        private static readonly string[] MaterialIconPaths =
+        {
+            "UI/Upgrade/IconBone", "UI/Upgrade/IconMeat", "UI/Upgrade/IconHide"
+        };
         private static readonly int[] BaseCosts = { 3, 3, 4, 3, 4, 5 };
         private static readonly Color Ink = new Color(.25f, .17f, .09f);
         private static readonly Color Green = new Color(.18f, .43f, .16f);
@@ -34,7 +38,8 @@ namespace MonsterConqueror.UI
         private DeveloperProgressState progress;
         private PlayerRuntimeStats stats;
         private GameObject canvasObject;
-        private Text materialText;
+        private readonly Text[] materialCountTexts = new Text[3];
+        private readonly Image[] materialIcons = new Image[3];
         private readonly Text[] cardTexts = new Text[6];
         private readonly Text[] costTexts = new Text[6];
         private readonly Text[] levelTexts = new Text[6];
@@ -46,6 +51,7 @@ namespace MonsterConqueror.UI
         private Sprite closeSprite;
         private Sprite upgradeAllSprite;
         private readonly Sprite[] attributeSprites = new Sprite[6];
+        private readonly Sprite[] materialSprites = new Sprite[3];
         private CursorLockMode previousCursorLock;
         private bool previousCursorVisible;
 
@@ -66,6 +72,7 @@ namespace MonsterConqueror.UI
                 if (Open) SetOpen(false);
                 return;
             }
+            if (Open) Refresh();
             if (!PressedUpgradeKey()) return;
             SetOpen(!Open);
         }
@@ -110,6 +117,8 @@ namespace MonsterConqueror.UI
             upgradeAllSprite = LoadSprite("UI/Upgrade/UpgradeAll");
             for (int i = 0; i < attributeSprites.Length; i++)
                 attributeSprites[i] = LoadSprite(IconPaths[i]);
+            for (int i = 0; i < materialSprites.Length; i++)
+                materialSprites[i] = LoadSprite(MaterialIconPaths[i]);
             Sprite panelSprite = LoadSprite("UI/Upgrade/UpgradePanel");
 
             canvasObject = new GameObject("UpgradeCanvas", typeof(RectTransform), typeof(Canvas),
@@ -147,9 +156,7 @@ namespace MonsterConqueror.UI
             // Center the heading in the blue plaque, clear of its top trim.
             SetDesignRect(heading.rectTransform, 390, 116, 564, 44);
             heading.fontSize = 27;
-            materialText = AddText(backdrop.transform, "MonsterMaterialCount", "MONSTER MATERIAL  0", 19, Ink);
-            SetDesignRect(materialText.rectTransform, 522, 200, 300, 42);
-            materialText.fontSize = 18;
+            BuildMaterialCounters(backdrop.transform);
 
             for (int i = 0; i < Attributes.Length; i++)
                 BuildCard(backdrop.transform, i);
@@ -195,6 +202,28 @@ namespace MonsterConqueror.UI
             upgradeButtonImages[index] = upgradeButtons[index].GetComponent<Image>();
         }
 
+        private void BuildMaterialCounters(Transform parent)
+        {
+            const float firstLeft = 538f;
+            const float groupSpacing = 90f;
+            for (int i = 0; i < materialCountTexts.Length; i++)
+            {
+                float left = firstLeft + i * groupSpacing;
+                materialCountTexts[i] = AddText(parent, "MaterialCount" + i, "0", 20, Ink);
+                SetDesignRect(materialCountTexts[i].rectTransform, left, 200, 44, 42);
+                materialCountTexts[i].fontSize = 19;
+
+                GameObject iconObject = new GameObject("MaterialIcon" + i, typeof(RectTransform),
+                    typeof(CanvasRenderer), typeof(Image));
+                iconObject.transform.SetParent(parent, false);
+                materialIcons[i] = iconObject.GetComponent<Image>();
+                materialIcons[i].sprite = materialSprites[i];
+                materialIcons[i].preserveAspect = true;
+                materialIcons[i].raycastTarget = false;
+                SetDesignRect(materialIcons[i].rectTransform, left + 47, 206, 30, 30);
+            }
+        }
+
         private void AddFooterButton(Transform parent, string objectName, string label, Sprite sprite,
             Rect bounds, UnityEngine.Events.UnityAction action)
         {
@@ -223,7 +252,9 @@ namespace MonsterConqueror.UI
         private void Refresh()
         {
             if (!stats || !progress) return;
-            materialText.text = $"MONSTER MATERIAL   {progress.MonsterMaterials:N0}";
+            materialCountTexts[0].text = progress.BoneMaterials.ToString("N0");
+            materialCountTexts[1].text = progress.MeatMaterials.ToString("N0");
+            materialCountTexts[2].text = progress.HideMaterials.ToString("N0");
             for (int i = 0; i < Attributes.Length; i++)
             {
                 PlayerAttribute attribute = Attributes[i];
@@ -232,7 +263,7 @@ namespace MonsterConqueror.UI
                 float current = stats.GetAttributeValue(attribute);
                 float next = current + stats.GetUpgradeIncrease(attribute);
                 bool capped = !stats.CanUpgrade(attribute);
-                bool affordable = !capped && progress.MonsterMaterials >= cost;
+                bool affordable = !capped && progress.BoneMaterials >= cost;
                 string unit = stats.GetAttributeUnit(attribute);
                 levelTexts[i].text = capped ? $"LV. {level}  MAX" : $"LV. {level}  →  LV. {level + 1}";
                 valueTexts[i].text = $"{Format(current)} {unit}  →  {Format(next)} {unit}";
@@ -248,9 +279,9 @@ namespace MonsterConqueror.UI
         private void UpgradeOne(int index)
         {
             int cost = GetCost(index, stats.GetUpgradeLevel(Attributes[index]));
-            if (stats.GetUpgradeLevel(Attributes[index]) >= 99 || progress.MonsterMaterials < cost) return;
+            if (stats.GetUpgradeLevel(Attributes[index]) >= 99 || progress.BoneMaterials < cost) return;
             if (!stats.ApplyUpgrade(Attributes[index])) return;
-            progress.AddMaterials(-cost);
+            progress.AddBoneMaterials(-cost);
             Refresh();
         }
 

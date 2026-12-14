@@ -265,7 +265,9 @@ namespace MonsterConqueror.AI
             var stats = data.GetComponent<PlayerRuntimeStats>();
             Row("Level",xp.Level,1,v => xp.SetProgress((int)v,xp.CurrentExperience));
             Row("EXP",xp.CurrentExperience,10,v => xp.SetProgress(xp.Level,(int)v));
-            Row("Materials",data.MonsterMaterials,5,v => data.AddMaterials((int)v-data.MonsterMaterials));
+            Row("Bone",data.BoneMaterials,5,v => data.AddBoneMaterials((int)v-data.BoneMaterials));
+            Row("Meat",data.MeatMaterials,5,v => data.AddMeatMaterials((int)v-data.MeatMaterials));
+            Row("Hide",data.HideMaterials,5,v => data.AddHideMaterials((int)v-data.HideMaterials));
             float[] values = { stats.MaxHp, stats.Attack, stats.Defense, stats.MovementSpeed, stats.AttackSpeed, stats.MaxStamina };
             string[] labels = { "Max HP", "Attack", "Defense", "Move speed", "Attack speed", "Stamina" };
             float[] steps = { 25, 5, 1, .5f, .1f, 10 };

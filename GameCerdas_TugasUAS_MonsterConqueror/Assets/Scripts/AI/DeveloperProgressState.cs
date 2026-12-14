@@ -28,12 +28,19 @@ namespace MonsterConqueror.AI
             PlayerPrefs.SetInt("MonsterConqueror.Hidden.Fungi", 1);
             PlayerPrefs.Save();
         }
-        public int MonsterMaterials { get; private set; }
+        public int BoneMaterials { get; private set; }
+        public int MeatMaterials { get; private set; }
+        public int HideMaterials { get; private set; }
+        // Kept as an alias for older UI and gameplay code; upgrade costs use bones.
+        public int MonsterMaterials => BoneMaterials;
         public int GetThreat(int area) => threat[Mathf.Clamp(area, 0, AreaCount - 1)];
         public bool IsBossRecruited(int area) => bossRecruited[Mathf.Clamp(area, 0, AreaCount - 1)];
         public bool IsBossInRoster(int area) => rosterContainsBoss[Mathf.Clamp(area, 0, AreaCount - 1)];
         public bool IsZoneUnlocked(int area) => zoneUnlocked[Mathf.Clamp(area, 0, AreaCount - 1)];
-        public void AddMaterials(int amount) => MonsterMaterials = Mathf.Max(0, MonsterMaterials + amount);
+        public void AddBoneMaterials(int amount) => BoneMaterials = Mathf.Max(0, BoneMaterials + amount);
+        public void AddMeatMaterials(int amount) => MeatMaterials = Mathf.Max(0, MeatMaterials + amount);
+        public void AddHideMaterials(int amount) => HideMaterials = Mathf.Max(0, HideMaterials + amount);
+        public void AddMaterials(int amount) => AddBoneMaterials(amount);
         public void AdjustThreat(int area, int amount) { int i = Mathf.Clamp(area, 0, AreaCount - 1); threat[i] = Mathf.Clamp(threat[i] + amount, 0, 45); }
         public void SetBossRecruited(int area, bool recruited) { int i = Mathf.Clamp(area, 0, AreaCount - 1); bossRecruited[i] = recruited; }
         public void SetBossInRoster(int area, bool inRoster) { int i = Mathf.Clamp(area, 0, AreaCount - 1); rosterContainsBoss[i] = inRoster; }
