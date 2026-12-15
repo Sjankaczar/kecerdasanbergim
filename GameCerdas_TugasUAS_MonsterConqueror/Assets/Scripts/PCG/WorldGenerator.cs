@@ -431,6 +431,10 @@ namespace MonsterConqueror.PCG
                     terrain.GetComponent<Collider>(), areaSpawnCandidates, villageSpawnPoints,
                     goblinBossPrefab, goblinBossPosition));
             }
+
+            // Ambil snapshot peta setelah seluruh prefab (rumah, pohon, posko) selesai dibuat.
+            if (worldMap != null)
+                worldMap.RequestCapture();
         }
 
         private List<Vector3> FindLoveBombVillageSpawnPoints(WorldFeatures features, int[,] areaMap,

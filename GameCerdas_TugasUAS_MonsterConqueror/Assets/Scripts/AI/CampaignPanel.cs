@@ -18,7 +18,7 @@ namespace MonsterConqueror.AI
         Texture2D[] companyBossArt = new Texture2D[3];
         Texture2D recruitPromptTexture;
         Texture2D keycapTexture;
-        GUIStyle companyTitle, companyCaption;
+        GUIStyle companyTitle, companyCaption, companyHeading;
         GUIStyle recruitKeyStyle, recruitLabelStyle;
         GUIStyle developerTitle, developerRowLabel, developerToolbar;
         void Start()
@@ -278,15 +278,19 @@ namespace MonsterConqueror.AI
                     wordWrap = true
                 };
                 companyCaption = new GUIStyle(companyTitle);
+                companyHeading = new GUIStyle(companyTitle);
             }
             float scale = cardWidth / 220f;
             companyTitle.fontSize = Mathf.RoundToInt(16f * scale);
             SetTextColorForAllStates(companyTitle, new Color(.22f, .15f, .09f));
+            // Judul panel dibuat lebih besar dan sedikit lebih turun agar pas di tengah pita atas.
+            companyHeading.fontSize = Mathf.RoundToInt(21f * scale);
+            SetTextColorForAllStates(companyHeading, new Color(.22f, .15f, .09f));
             companyCaption.fontSize = Mathf.RoundToInt(11f * scale);
             SetTextColorForAllStates(companyCaption, new Color(.35f, .27f, .17f));
             GUI.Label(new Rect(panelRect.center.x - panelRect.width * .22f,
-                panelRect.y + panelRect.height * .095f, panelRect.width * .44f,
-                panelRect.height * .07f), "COMPANIONS", companyTitle);
+                panelRect.y + panelRect.height * .100f, panelRect.width * .44f,
+                panelRect.height * .08f), "COMPANIONS", companyHeading);
             int[] cardAreas = { 1, 0, 2 };
             for (int i = 0; i < 3; i++)
             {

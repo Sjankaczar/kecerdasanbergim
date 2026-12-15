@@ -47,7 +47,7 @@ namespace MonsterConqueror.AI
         public int BoneMaterials { get; private set; }
         public int MeatMaterials { get; private set; }
         public int HideMaterials { get; private set; }
-        // Kept as an alias for older UI and gameplay code; upgrade costs use bones.
+        // Alias untuk UI/gameplay lama; biaya upgrade sekarang memakai campuran bone, meat, dan hide.
         public int MonsterMaterials => BoneMaterials;
         public int GetThreat(int area) => threat[Mathf.Clamp(area, 0, AreaCount - 1)];
         public bool IsBossRecruited(int area) => bossRecruited[Mathf.Clamp(area, 0, AreaCount - 1)];

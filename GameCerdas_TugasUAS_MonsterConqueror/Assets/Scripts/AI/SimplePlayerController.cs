@@ -14,8 +14,10 @@ namespace MonsterConqueror.AI
         [SerializeField, Min(0f)] private float moveSpeed = 5f;
         [SerializeField, Min(1f)] private float sprintMultiplier = 1.5f;
         [SerializeField, Min(0f)] private float sprintStaminaPerSecond = 14f;
-        [SerializeField] private float gravity = -9.81f;
-        [SerializeField, Min(0f)] private float jumpHeight = 2.5f;
+        // Gravitasi diperkuat dari 9.81 agar lompatan terasa membumi, bukan seperti di bulan.
+        [SerializeField] private float gravity = -20f;
+        // Cukup untuk melewati rintangan kecil; tidak perlu melompat setinggi 2.5 meter.
+        [SerializeField, Min(0f)] private float jumpHeight = 1.1f;
 
         private CharacterController controller;
         private PlayerActionController actions;
