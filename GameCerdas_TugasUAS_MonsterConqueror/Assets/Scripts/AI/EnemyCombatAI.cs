@@ -54,6 +54,7 @@ namespace MonsterConqueror.AI
         {
             GameSounds.Play(Cue.Monster);
             GetComponentInChildren<LoveBombMonsterGait>()?.Strike(windup);
+            GetComponent<FungiEnemyAnimation>()?.PlayAttack(windup);
             if (animatorHasAttack) animator.SetTrigger(AttackParameter);
         }
         private NavMeshAgent agent;

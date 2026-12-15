@@ -69,7 +69,7 @@ namespace MonsterConqueror.AI
                 ring.widthMultiplier = .08f + .14f * Mathf.PingPong(Time.time * 4, 1);
                 if (Time.time < until) return;
                 ring.enabled = false;
-                combat.Strike();
+                if (area != 2) combat.Strike();
                 Hit(campaign.Progress.GetComponent<CombatantHealth>());
                 if (campaign.Ally) Hit(campaign.Ally.Health);
                 State = Phase.Recovery;
@@ -89,7 +89,8 @@ namespace MonsterConqueror.AI
             agent.isStopped = true;
             State = Phase.Telegraph;
             until = Time.time + (heavy ? 1.45f : .85f);
-            GetComponentInChildren<LoveBombMonsterGait>()?.PreparePunch(until - Time.time, heavy);
+            if (area == 2) combat.Strike(until - Time.time);
+            else GetComponentInChildren<LoveBombMonsterGait>()?.PreparePunch(until - Time.time, heavy);
             ring.startColor = ring.endColor = heavy ? Color.red : new Color(1,.6f,.1f);
             for (int i=0; i<ring.positionCount; i++)
             {

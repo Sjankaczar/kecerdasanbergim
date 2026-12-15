@@ -182,7 +182,7 @@ namespace MonsterConqueror.AI
             if (loveBiome && loveBiome.queenCount > 0)
                 EnsureBoss(0, loveBiome.queen, "Love_Bomb_Monsters", "Love_Bomb_Queen_1", 3);
             EnsureBoss(1, goblinBoss, "Goblin_Boss", "GoblinBoss_1", 2.2f);
-            if (bossFungiCount > 0) EnsureBoss(2, bossFungi, "Fungal_Enemies", "Fungi_Boss_1", 3.2f);
+            if (bossFungiCount > 0) EnsureBoss(2, bossFungi, "Fungal_Enemies", "Fungi_Boss_1", 4.2f);
             GameObject player = FindPlayer();
             if (player == null && playerPrefab != null) player = Object.Instantiate(playerPrefab);
             if (player == null)
@@ -362,7 +362,7 @@ namespace MonsterConqueror.AI
             // Place the boss first so the area can still get its signature encounter if space is tight.
             spawned += SpawnVariant(shuffled, cellSet, occupied, group, bossPrefab, bossCount,
                 tileSize, roamRadius, perceptionRange * 1.2f, perceptionAngle, ground,
-                "Fungi_Boss", 3.2f, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
+                "Fungi_Boss", 4.2f, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
             spawned += SpawnVariant(shuffled, cellSet, occupied, group, guardianPrefab, guardianCount,
                 tileSize, roamRadius, perceptionRange * 1.1f, perceptionAngle, ground,
                 "Fungi_Guardian", 2.25f, 235, 5, 16, 1.9f, 130, 1.35f, 2.05f, 5.25f, random);
@@ -509,6 +509,8 @@ namespace MonsterConqueror.AI
             combat.Campaign = campaign;
             combat.Area = area;
             combat.Level = level;
+            if (area == 2)
+                enemy.AddComponent<FungiEnemyAnimation>().Bind(visual.transform);
             if (boss)
                 campaign.RegisterBoss(area, combat, prefab);
             else

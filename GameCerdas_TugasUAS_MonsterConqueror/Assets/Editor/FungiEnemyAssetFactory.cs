@@ -79,10 +79,12 @@ public static class FungiEnemyAssetFactory
 
     private static RuntimeAnimatorController BuildBossController()
     {
-        AnimationClip idle = AssetDatabase.LoadAllAssetsAtPath(ExternalFolder + "/BogMonster.glb")
+        AnimationClip[] clips = AssetDatabase.LoadAllAssetsAtPath(ExternalFolder + "/BogMonster.glb")
             .OfType<AnimationClip>()
-            .FirstOrDefault(clip => clip.name == "Idle");
-        if (idle == null)
+            .Where(clip => clip.name == "Idle" || clip.name == "Walk" || clip.name == "Run" ||
+                clip.name == "Attack" || clip.name == "Roar" || clip.name == "Die")
+            .ToArray();
+        if (!clips.Any(clip => clip.name == "Idle") || !clips.Any(clip => clip.name == "Attack"))
             return null;
 
         AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(BossControllerPath);
@@ -92,9 +94,14 @@ public static class FungiEnemyAssetFactory
         AnimatorStateMachine stateMachine = controller.layers[0].stateMachine;
         foreach (ChildAnimatorState child in stateMachine.states)
             stateMachine.RemoveState(child.state);
-        AnimatorState state = stateMachine.AddState("Idle");
-        state.motion = idle;
-        stateMachine.defaultState = state;
+        AnimatorState idle = null;
+        foreach (AnimationClip clip in clips)
+        {
+            AnimatorState state = stateMachine.AddState(clip.name);
+            state.motion = clip;
+            if (clip.name == "Idle") idle = state;
+        }
+        stateMachine.defaultState = idle;
         EditorUtility.SetDirty(controller);
         return controller;
     }
