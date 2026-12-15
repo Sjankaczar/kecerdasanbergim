@@ -57,8 +57,8 @@ MonoBehaviour:
   treeScale: 3
   treeSpacing: 8
   enemyPrefabs:
-  - {fileID: 919132149155446097, guid: bd7802ca69171154fa937a0750d1e224, type: 3}
-  - {fileID: 919132149155446097, guid: ac265495e436b084689a5baf97a3d1ed, type: 3}
+  - {fileID: 6138897497906745052, guid: 58bde455728e3d3468d6b69eab902c1c, type: 3}
+  - {fileID: 3072964661632924710, guid: 96a624b9586c0d74d9cb3135aa55d633, type: 3}
   bossEnemy: {fileID: 3209824261337369131, guid: 31f82aa17bd204d469fd0639651f6051, type: 3}
   buildingScaleMultiplier: 5
   scaleVariation: 0.1

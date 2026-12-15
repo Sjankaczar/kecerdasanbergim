@@ -413,6 +413,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5708574677690383391}
   - component: {fileID: 9028733538855959617}
+  - component: {fileID: 6296254908808393120}
   m_Layer: 0
   m_Name: GoblinBoss
   m_TagString: Untagged
@@ -459,6 +460,18 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &6296254908808393120
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3209824261337369131}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 418f0a31ac41d9c4a9a07df967d5b7f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MonsterConqueror.AI.EnemyAnimatorDriver
 --- !u!1 &3704772297223117360
 GameObject:
   m_ObjectHideFlags: 0

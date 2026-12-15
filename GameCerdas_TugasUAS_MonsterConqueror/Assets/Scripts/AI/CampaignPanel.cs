@@ -20,6 +20,7 @@ namespace MonsterConqueror.AI
         Texture2D keycapTexture;
         GUIStyle companyTitle, companyCaption;
         GUIStyle recruitKeyStyle, recruitLabelStyle;
+        GUIStyle developerTitle, developerRowLabel, developerToolbar;
         void Start()
         {
             game = GetComponent<Campaign>();
@@ -235,7 +236,8 @@ namespace MonsterConqueror.AI
                 panelRect.y + panelHeight * 0.22f, width, height);
             GUILayout.BeginArea(contentRect, GUIStyle.none);
             scroll = GUILayout.BeginScrollView(scroll);
-            GUILayout.Label(developer ? "DEVELOPER   /   SESSION" : "COMPANIONS   /   ACTIVE ROSTER");
+            EnsureDeveloperStyles();
+            GUILayout.Label("DEVELOPER   /   SESSION", developerTitle);
             if (developer && !data.Completed) Developer();
             else
             {
@@ -347,16 +349,35 @@ namespace MonsterConqueror.AI
             style.onActive.textColor = color;
             style.onFocused.textColor = color;
         }
-        static void Row(string label, float value, float step, System.Action<float> change)
+        void EnsureDeveloperStyles()
+        {
+            if (developerTitle != null) return;
+            developerTitle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = 16
+            };
+            SetTextColorForAllStates(developerTitle, new Color(.22f, .15f, .09f));
+            developerRowLabel = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = 14
+            };
+            SetTextColorForAllStates(developerRowLabel, new Color(.25f, .17f, .10f));
+            developerToolbar = new GUIStyle(GUI.skin.button)
+            {
+                alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 14
+            };
+        }
+        void Row(string label, float value, float step, System.Action<float> change)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{label}     {value:0.##}", GUILayout.Width(220));
+            GUILayout.Label($"{label}     {value:0.##}", developerRowLabel, GUILayout.Width(220));
             if (Button("-")) change(value - step);
             if (Button("+")) change(value + step);
             GUILayout.EndHorizontal();
         }
         void Developer()
         {
+            EnsureDeveloperStyles();
             var xp = data.GetComponent<PlayerExperience>();
             var stats = data.GetComponent<PlayerRuntimeStats>();
             Row("Level",xp.Level,1,v => xp.SetProgress((int)v,xp.CurrentExperience));
@@ -368,12 +389,15 @@ namespace MonsterConqueror.AI
             string[] labels = { "Max HP", "Attack", "Defense", "Move speed", "Attack speed", "Stamina" };
             float[] steps = { 25, 5, 1, .5f, .1f, 10 };
             for (int i=0;i<values.Length;i++)
-                Row(labels[i], values[i], steps[i], v =>
+            {
+                int index = i;
+                Row(labels[index], values[index], steps[index], v =>
                 {
-                    values[i] = v;
+                    values[index] = v;
                     stats.SetAttributes((int)values[0], (int)values[1], (int)values[2], values[3], values[4], values[5]);
                 });
-            area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" });
+            }
+            area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" }, developerToolbar, GUILayout.Height(28));
             Row("Threat / 45",data.GetThreat(area),5,v => data.AdjustThreat(area,(int)v-data.GetThreat(area)));
             if (area != DeveloperProgressState.StartArea && Button(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
             {

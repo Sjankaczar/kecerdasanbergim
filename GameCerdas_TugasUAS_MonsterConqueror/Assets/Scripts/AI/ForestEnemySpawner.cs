@@ -469,20 +469,13 @@ namespace MonsterConqueror.AI
             else
             {
                 visual = Object.Instantiate(prefab, enemy.transform, false);
-                Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
-                if (renderers.Length > 0)
+                Bounds bounds = GetVisualBounds(visual);
+                if (bounds.size.y > 0.001f)
                 {
-                    Bounds bounds = renderers[0].bounds;
-                    foreach (Renderer renderer in renderers)
-                        bounds.Encapsulate(renderer.bounds);
-
-                    if (bounds.size.y > 0.001f)
-                    {
-                        float scale = height / bounds.size.y;
-                        Vector3 bottom = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
-                        visual.transform.localScale *= scale;
-                        visual.transform.position = position + (visual.transform.position - bottom) * scale;
-                    }
+                    float scale = height / bounds.size.y;
+                    Vector3 bottom = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                    visual.transform.localScale *= scale;
+                    visual.transform.position = position + (visual.transform.position - bottom) * scale;
                 }
             }
 
@@ -546,6 +539,49 @@ namespace MonsterConqueror.AI
                         prefab, height, ground, configuredHealth, configuredDefense, baseDamage,
                         configuredCooldown, configuredReward, patrolSpeed, chaseSpeed));
             }
+        }
+
+        public static Bounds GetVisualBounds(GameObject visual)
+        {
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
+            bool hasBounds = false;
+            Bounds bounds = default;
+            foreach (Renderer renderer in renderers)
+            {
+                if (renderer is SkinnedMeshRenderer skinned && skinned.sharedMesh != null)
+                {
+                    Mesh baked = new Mesh();
+                    try
+                    {
+                        skinned.BakeMesh(baked);
+                        Quaternion rotation = skinned.transform.rotation;
+                        Vector3 origin = skinned.transform.position;
+                        foreach (Vector3 vertex in baked.vertices)
+                        {
+                            Vector3 point = origin + rotation * vertex;
+                            if (!hasBounds)
+                            {
+                                bounds = new Bounds(point, Vector3.zero);
+                                hasBounds = true;
+                            }
+                            else bounds.Encapsulate(point);
+                        }
+                    }
+                    finally
+                    {
+                        if (Application.isPlaying) Object.Destroy(baked);
+                        else Object.DestroyImmediate(baked);
+                    }
+                    continue;
+                }
+                if (!hasBounds)
+                {
+                    bounds = renderer.bounds;
+                    hasBounds = true;
+                }
+                else bounds.Encapsulate(renderer.bounds);
+            }
+            return hasBounds ? bounds : new Bounds(visual.transform.position, Vector3.zero);
         }
 
         // Boss yang sudah dikalahkan di sesi ini dipulihkan sebagai corpse recruitable,

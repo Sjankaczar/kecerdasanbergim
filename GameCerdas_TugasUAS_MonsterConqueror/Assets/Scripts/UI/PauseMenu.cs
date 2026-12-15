@@ -32,6 +32,7 @@ namespace MonsterConqueror.UI
 
         private void Update()
         {
+            if (MainMenu.IsOpen) return;
             if (WasPressed()) SetPaused(!IsPaused);
         }
 

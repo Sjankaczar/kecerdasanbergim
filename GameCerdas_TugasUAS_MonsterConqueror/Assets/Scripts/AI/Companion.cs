@@ -58,8 +58,7 @@ namespace MonsterConqueror.AI
             var parts = model.GetComponentsInChildren<Renderer>();
             if (parts.Length > 0)
             {
-                var bounds = parts[0].bounds;
-                foreach (var part in parts) bounds.Encapsulate(part.bounds);
+                Bounds bounds = ForestEnemySpawner.GetVisualBounds(model);
                 float scale = 1.5f / Mathf.Max(.01f, bounds.size.y);
                 model.transform.localScale *= scale;
                 model.transform.position = root.transform.position + (model.transform.position -
