@@ -14,16 +14,48 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MonsterConqueror.PCG.GoblinBiomeConfig
   enabled: 1
   territoryAreaId: 1
+  terrainColor: {r: 0.84, g: 0.68, b: 0.44, a: 1}
+  forestFloorColor: {r: 0.62, g: 0.48, b: 0.31, a: 1}
+  rampColor: {r: 0.47, g: 0.34, b: 0.22, a: 1}
+  rockPrefabs:
+  - {fileID: 515386245624939138, guid: 11479277f40593a469c3bdc8f2d34019, type: 3}
+  - {fileID: 2227780504145183492, guid: 55a5f27549b0be64da74319a9d283e89, type: 3}
+  - {fileID: 866804246386800306, guid: 976c1ddadc0485e47a9cf41db1bf669c, type: 3}
+  cliffPrefabs:
+  - {fileID: 8759412094291971073, guid: 99629b9bda739874abf50c0d5250c47b, type: 3}
+  - {fileID: 3509735004476216320, guid: 883faa12868425c4db72086c34f701b8, type: 3}
+  cactusPrefabs:
+  - {fileID: 7234583615404573934, guid: 94aabd24d9584937af9e8ea1fc3aaa74, type: 3}
+  bushPrefabs:
+  - {fileID: 200319049278523431, guid: 94496a1e78c94d642b9e7f5c4341bacf, type: 3}
+  bonePrefabs:
+  - {fileID: 3705248769054020287, guid: 42ccc05cfed2535488de914fc1ed5ade, type: 3}
+  campfirePrefab: {fileID: 7890836081290239051, guid: 7aef665d4533bc44e868ba1c87a1c318, type: 3}
+  bannerPrefab: {fileID: 1929439386524454122, guid: b13d9a402907ac2489e47ad92c5a1298, type: 3}
+  watchtowerPrefab: {fileID: 883374415664703225, guid: 4f1e23f57fbbb5442be8078254f1ec0f, type: 3}
+  brazierPrefab: {fileID: 6798131810739027583, guid: 699457eddc226b644a631fb09f9bf633, type: 3}
+  villageFencePrefab: {fileID: 7094967165327036323, guid: 498874c2ae7b3ab418e8430c9703feef, type: 3}
+  rockSpacing: 5
+  cactusSpacing: 11
+  bushSpacing: 3.5
+  boneSpacing: 16
+  cliffSpacing: 22
+  maxScatterSlope: 0.55
   villageTents:
   - {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
   chieftainHouse: {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
   outpostTents:
-  - {fileID: 919132149155446097, guid: 5f51de1c707bf044189781c2bc332d10, type: 3}
+  - {fileID: 1749543414364516607, guid: 227e2c3781a4e654e8b419a5097d3c6a, type: 3}
+  villageHouseCount: 20
+  arenaPrefab: {fileID: 8774672612259158454, guid: f83fc6c04f0d4614d9868b9234618b3d, type: 3}
+  outpostWallPrefab: {fileID: 778413556784860985, guid: 9b18e4a07786d5647b92a9c64b8fac8d, type: 3}
+  outpostWallRadius: 1.8
   treePrefabs:
+  - {fileID: 7234583615404573934, guid: 68ef6cc22a8c80f4caf17c972914dac5, type: 3}
+  - {fileID: 2837454782450776953, guid: 2c8498dc0c108a041805feaf60180ce4, type: 3}
   - {fileID: 919132149155446097, guid: f0dde6a58e2062e4086d52733cfe542c, type: 3}
-  - {fileID: 919132149155446097, guid: 38c7c71bb9a7b2642b0bbd52b6e6cc14, type: 3}
-  treeScale: 3.6
-  treeSpacing: 7
+  treeScale: 3
+  treeSpacing: 8
   enemyPrefabs:
   - {fileID: 919132149155446097, guid: bd7802ca69171154fa937a0750d1e224, type: 3}
   - {fileID: 919132149155446097, guid: ac265495e436b084689a5baf97a3d1ed, type: 3}

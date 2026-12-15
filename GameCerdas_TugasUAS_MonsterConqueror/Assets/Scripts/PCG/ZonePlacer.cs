@@ -143,6 +143,41 @@ namespace MonsterConqueror.PCG
                 }
             }
 
+            return features;
+        }
+
+        /// <summary>
+        /// Menempatkan posko penjagaan (proporsional luas area) di lokasi yang strategis dan landai.
+        /// Dipanggil setelah jalan utama dibuat agar posko tidak berada di atas jalan utama;
+        /// setiap posko nantinya menjadi ujung jalan cabang buntu.
+        /// </summary>
+        public static void PlaceOutposts(
+            WorldFeatures features,
+            int[,] areaMap,
+            int[] areaSizes,
+            float[,] heightmap,
+            WorldConfig config,
+            System.Random prng)
+        {
+            int width = areaMap.GetLength(0);
+            int height = areaMap.GetLength(1);
+
+            List<Vector2Int>[] areaCells = new List<Vector2Int>[3];
+            for (int i = 0; i < 3; i++)
+            {
+                areaCells[i] = new List<Vector2Int>();
+            }
+
+            for (int z = 0; z < height; z++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int aid = areaMap[x, z];
+                    if (aid >= 0 && aid < 3)
+                        areaCells[aid].Add(new Vector2Int(x, z));
+                }
+            }
+
             // ==========================================
             // 3. TEMPATKAN POSKO PENJAGAAN (PROPORSIONAL LUAS AREA)
             // ==========================================
@@ -158,15 +193,24 @@ namespace MonsterConqueror.PCG
                 VillageData v = features.villages[a];
                 List<Vector2Int> chosenPostPositions = new List<Vector2Int>();
 
-                // Kumpulkan kandidat: jauh dari desa, tidak di tepi ekstrem
+                float minRoadDistance = config.outpostFenceRadius + config.pathWidth;
+                float minRoadDistanceSq = minRoadDistance * minRoadDistance;
+
+                // Kumpulkan kandidat: jauh dari desa, tidak di tepi ekstrem, dan jauh dari jalan utama
                 List<Vector2Int> outpostCandidates = new List<Vector2Int>();
                 foreach (Vector2Int cell in areaCells[a])
                 {
                     if (cell.x < 5 || cell.x >= width - 5 || cell.y < 5 || cell.y >= height - 5) continue;
+                    if (features.goblinArenaSitePlaced &&
+                        features.DistanceToGoblinArenaFootprint(cell.x, cell.y) < config.outpostFenceRadius + 2f)
+                        continue;
 
                     float distToVillage = Vector2.Distance(cell, v.center);
                     if (distToVillage >= config.outpostMinDistFromVillage)
                     {
+                        if (features.pathCells.Count > 0 &&
+                            DistanceSqToNearestCell(cell, features.pathCells) < minRoadDistanceSq)
+                            continue;
                         outpostCandidates.Add(cell);
                     }
                 }
@@ -212,8 +256,20 @@ namespace MonsterConqueror.PCG
                     }
                 }
             }
+        }
 
-            return features;
+        private static float DistanceSqToNearestCell(Vector2Int cell, HashSet<Vector2Int> cells)
+        {
+            float best = float.MaxValue;
+            foreach (Vector2Int other in cells)
+            {
+                int dx = other.x - cell.x;
+                int dz = other.y - cell.y;
+                float d = dx * dx + dz * dz;
+                if (d < best)
+                    best = d;
+            }
+            return best;
         }
 
         private static Vector2Int FindFlattestSpotNear(

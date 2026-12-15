@@ -154,6 +154,7 @@ namespace MonsterConqueror.PCG
             MeshRenderer renderer = patch.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+            patch.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
         }
 
         private void OnDestroy()
