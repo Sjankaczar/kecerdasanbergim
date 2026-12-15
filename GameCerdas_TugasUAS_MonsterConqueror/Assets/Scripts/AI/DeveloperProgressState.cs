@@ -7,11 +7,15 @@ namespace MonsterConqueror.AI
     public sealed class DeveloperProgressState : MonoBehaviour
     {
         private const int AreaCount = 3;
+        // Progresi kampanye: mulai di area Goblin, lalu Love Bomb, lalu Fungi.
+        public const int StartArea = 1;
+        public const int SecondArea = 0;
+        public const int FinalArea = 2;
         private readonly int[] threat = new int[AreaCount];
         private readonly bool[] bossRecruited = new bool[AreaCount];
         private readonly bool[] rosterContainsBoss = new bool[AreaCount];
         private readonly bool[] bossDefeated = new bool[AreaCount];
-        private readonly bool[] zoneUnlocked = { true, false, false };
+        private readonly bool[] zoneUnlocked = { false, true, false };
         public void ResetWorld()
         {
             Completed = false;
@@ -20,10 +24,19 @@ namespace MonsterConqueror.AI
             // dunia di-generate ulang (mis. menekan R), tetapi tetap bisa direkrut.
             for (int i=0; i<AreaCount; i++)
             {
-                zoneUnlocked[i] = i == 0 || bossDefeated[i - 1];
+                zoneUnlocked[i] = IsUnlockedByProgress(i);
                 threat[i] = 0;
             }
         }
+
+        /// <summary>
+        /// Area awal (Goblin) selalu terbuka. Area Love Bomb terbuka setelah Goblin Boss
+        /// dikalahkan, dan area Fungi terbuka setelah Love Bomb Queen dikalahkan.
+        /// </summary>
+        private bool IsUnlockedByProgress(int area) =>
+            area == StartArea ||
+            (area == SecondArea && bossDefeated[StartArea]) ||
+            (area == FinalArea && bossDefeated[SecondArea]);
         public bool Completed { get; private set; }
         public void Complete()
         {

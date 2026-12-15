@@ -202,8 +202,8 @@ namespace MonsterConqueror.AI
                 !string.IsNullOrEmpty(prompt) && !recruitPrompt ? prompt :
                 Time.time < game.NoticeUntil ? game.Notice :
                 recruitPrompt ? "" :
-                !data.IsZoneUnlocked(1) ? "Defeat the Love Bomb Queen" :
-                !data.IsZoneUnlocked(2) ? "Defeat the Goblin Boss" : "Recruit the Fungi Boss";
+                !data.IsZoneUnlocked(DeveloperProgressState.SecondArea) ? "Defeat the Goblin Boss" :
+                !data.IsZoneUnlocked(DeveloperProgressState.FinalArea) ? "Defeat the Love Bomb Queen" : "Recruit the Fungi Boss";
             if (!Open)
             {
                 string body = string.IsNullOrEmpty(status) ? "" : status + "\n";
@@ -375,7 +375,7 @@ namespace MonsterConqueror.AI
                 });
             area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" });
             Row("Threat / 45",data.GetThreat(area),5,v => data.AdjustThreat(area,(int)v-data.GetThreat(area)));
-            if (area > 0 && Button(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
+            if (area != DeveloperProgressState.StartArea && Button(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
             {
                 data.SetZoneUnlocked(area,!data.IsZoneUnlocked(area));
                 game.Refresh();

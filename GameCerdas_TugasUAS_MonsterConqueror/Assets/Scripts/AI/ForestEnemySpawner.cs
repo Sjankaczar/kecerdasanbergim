@@ -206,8 +206,8 @@ namespace MonsterConqueror.AI
                 player.tag = "Player";
                 player.transform.localScale = Vector3.one * CharacterVisualScale;
                 SetupPlayerController(player);
-                var spawnZone = safeSpawnZones.Find(zone => zone.AreaId == 0);
-                if (!spawnZone) throw new System.InvalidOperationException("Missing Love Bomb checkpoint");
+                var spawnZone = safeSpawnZones.Find(zone => zone.AreaId == DeveloperProgressState.StartArea);
+                if (!spawnZone) throw new System.InvalidOperationException("Missing Goblin checkpoint");
                 var respawn = player.GetComponent<PlayerRespawnController>();
                 respawn.AreaAt = areaAt;
                 respawn.SetSpawn(spawnZone);
@@ -234,7 +234,7 @@ namespace MonsterConqueror.AI
                 }
             }
 
-            Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan dan biome; Player ditempatkan di safe zone Love Bomb.");
+            Debug.Log($"[ForestEnemySpawner] {packCenters.Count} pack(s), {spawned} enemy(s) dibuat di sel hutan dan biome; Player ditempatkan di safe zone Goblin (area awal).");
         }
 
         private static List<SafeSpawnZone> CreateAreaSpawnZones(List<AreaSpawnCandidate> candidates,

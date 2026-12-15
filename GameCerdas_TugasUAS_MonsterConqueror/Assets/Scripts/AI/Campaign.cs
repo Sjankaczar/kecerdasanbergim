@@ -99,11 +99,20 @@ namespace MonsterConqueror.AI
         {
             Progress.SetBossDefeated(area, true);
             Progress.AdjustThreat(area, 5);
-            if (area < 2)
+            // Urutan progresi: Goblin -> Love Bomb -> Fungi.
+            // Goblin Boss kalah: barrier Goblin <-> Love Bomb hilang (area Love Bomb terbuka).
+            // Love Bomb Queen kalah: area Fungi terbuka sehingga semua barrier hilang.
+            if (area == DeveloperProgressState.StartArea)
             {
-                Progress.SetZoneUnlocked(area + 1, true);
-                Progress.AdjustThreat(area + 1, 5);
-                Notify(area == 0 ? "Goblin unlocked" : "Fungi unlocked");
+                Progress.SetZoneUnlocked(DeveloperProgressState.SecondArea, true);
+                Progress.AdjustThreat(DeveloperProgressState.SecondArea, 5);
+                Notify("Love Bomb area unlocked");
+            }
+            else if (area == DeveloperProgressState.SecondArea)
+            {
+                Progress.SetZoneUnlocked(DeveloperProgressState.FinalArea, true);
+                Progress.AdjustThreat(DeveloperProgressState.FinalArea, 5);
+                Notify("Fungi area unlocked");
             }
             Refresh();
         }
@@ -141,6 +150,8 @@ namespace MonsterConqueror.AI
 
         public void Refresh()
         {
+            // Barrier hanya aktif di perbatasan yang salah satu sisinya masih terkunci.
+            // Begitu kedua area terbuka, dinding hologram (beserta collider-nya) hilang.
             for (int a = 0; a < 2; a++)
                 for (int b = a + 1; b < 3; b++)
                 {
@@ -150,7 +161,7 @@ namespace MonsterConqueror.AI
             foreach (var enemy in GetComponentsInChildren<EnemyCombatAI>(true))
             {
                 var boss = enemy.GetComponent<BossEncounter>();
-                bool zoneAvailable = Progress.IsZoneUnlocked(enemy.Area) || enemy.Area == 1;
+                bool zoneAvailable = Progress.IsZoneUnlocked(enemy.Area);
                 bool active = !Progress.Completed && (!boss ||
                     (zoneAvailable && !Progress.IsBossRecruited(enemy.Area)));
                 enemy.gameObject.SetActive(active);

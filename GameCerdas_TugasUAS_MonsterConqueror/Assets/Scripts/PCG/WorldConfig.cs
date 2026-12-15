@@ -140,7 +140,7 @@ namespace MonsterConqueror.PCG
         [Tooltip("Warna hologram barrier")]
         public Color areaBarrierColor = new Color(0.30f, 0.92f, 1f, 1f);
 
-        [Tooltip("Blokir pergerakan pemain di dinding hologram (nonaktif secara default agar barrier bisa dilewati)")]
-        public bool areaBarrierBlocksMovement = false;
+        [Tooltip("Blokir pergerakan pemain di dinding hologram. Aktif secara default agar area yang masih terkunci benar-benar tidak bisa dilewati.")]
+        public bool areaBarrierBlocksMovement = true;
     }
 }
