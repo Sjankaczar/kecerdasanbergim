@@ -106,7 +106,8 @@ namespace MonsterConqueror.UI
                 defeatedAt = -1f;
                 if (trackedEnemy != null)
                 {
-                    nameLabel.text = FormatEnemyName(trackedEnemy.name);
+                    EnemyCombatAI enemyAI = trackedEnemy.GetComponent<EnemyCombatAI>();
+                    nameLabel.text = FormatEnemyName(trackedEnemy.name, enemyAI != null ? enemyAI.Level : 1);
                     RefreshHealth(trackedEnemy);
                 }
             }
@@ -317,7 +318,7 @@ namespace MonsterConqueror.UI
                 panelObject.SetActive(visible);
         }
 
-        private static string FormatEnemyName(string objectName)
+        private static string FormatEnemyName(string objectName, int level)
         {
             string[] parts = objectName.Split('_');
             int end = parts.Length;
@@ -333,7 +334,7 @@ namespace MonsterConqueror.UI
                 spacedName.Append(rawName[i]);
             }
 
-            return spacedName.ToString().ToUpperInvariant() + " - LV 1";
+            return spacedName.ToString().ToUpperInvariant() + " - LV " + level;
         }
 
         private static float GetDisplayDistance(CombatantHealth enemy)

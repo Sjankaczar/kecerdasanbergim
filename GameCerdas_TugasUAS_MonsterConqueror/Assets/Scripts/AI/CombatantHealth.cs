@@ -62,5 +62,18 @@ namespace MonsterConqueror.AI
             LastHitTime = float.NegativeInfinity;
             IsDead = false; CurrentHealth = maxHealth; HealthChanged?.Invoke(this);
         }
+
+        /// <summary>
+        /// Menandai combatant sudah mati tanpa memicu event Died (tanpa reward/EXP).
+        /// Dipakai saat memulihkan boss yang sudah pernah dikalahkan di dunia baru.
+        /// </summary>
+        public void MarkDefeated()
+        {
+            if (IsDead) return;
+            LastHitTime = Time.time;
+            CurrentHealth = 0;
+            IsDead = true;
+            HealthChanged?.Invoke(this);
+        }
     }
 }

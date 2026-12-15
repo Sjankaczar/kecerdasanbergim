@@ -10,14 +10,17 @@ namespace MonsterConqueror.AI
         private readonly int[] threat = new int[AreaCount];
         private readonly bool[] bossRecruited = new bool[AreaCount];
         private readonly bool[] rosterContainsBoss = new bool[AreaCount];
+        private readonly bool[] bossDefeated = new bool[AreaCount];
         private readonly bool[] zoneUnlocked = { true, false, false };
         public void ResetWorld()
         {
             Completed = false;
+            // Status boss yang sudah dikalahkan/direkrut sengaja tidak di-reset di sini.
+            // Dengan begitu boss yang sudah mati tidak muncul lagi sebagai boss saat
+            // dunia di-generate ulang (mis. menekan R), tetapi tetap bisa direkrut.
             for (int i=0; i<AreaCount; i++)
             {
-                bossRecruited[i] = rosterContainsBoss[i] = false;
-                zoneUnlocked[i] = i == 0;
+                zoneUnlocked[i] = i == 0 || bossDefeated[i - 1];
                 threat[i] = 0;
             }
         }
@@ -35,6 +38,7 @@ namespace MonsterConqueror.AI
         public int MonsterMaterials => BoneMaterials;
         public int GetThreat(int area) => threat[Mathf.Clamp(area, 0, AreaCount - 1)];
         public bool IsBossRecruited(int area) => bossRecruited[Mathf.Clamp(area, 0, AreaCount - 1)];
+        public bool IsBossDefeated(int area) => bossDefeated[Mathf.Clamp(area, 0, AreaCount - 1)];
         public bool IsBossInRoster(int area) => rosterContainsBoss[Mathf.Clamp(area, 0, AreaCount - 1)];
         public bool IsZoneUnlocked(int area) => zoneUnlocked[Mathf.Clamp(area, 0, AreaCount - 1)];
         public void AddBoneMaterials(int amount) => BoneMaterials = Mathf.Max(0, BoneMaterials + amount);
@@ -43,6 +47,7 @@ namespace MonsterConqueror.AI
         public void AddMaterials(int amount) => AddBoneMaterials(amount);
         public void AdjustThreat(int area, int amount) { int i = Mathf.Clamp(area, 0, AreaCount - 1); threat[i] = Mathf.Clamp(threat[i] + amount, 0, 45); }
         public void SetBossRecruited(int area, bool recruited) { int i = Mathf.Clamp(area, 0, AreaCount - 1); bossRecruited[i] = recruited; }
+        public void SetBossDefeated(int area, bool defeated) { int i = Mathf.Clamp(area, 0, AreaCount - 1); bossDefeated[i] = defeated; }
         public void SetBossInRoster(int area, bool inRoster) { int i = Mathf.Clamp(area, 0, AreaCount - 1); rosterContainsBoss[i] = inRoster; }
         public void SetZoneUnlocked(int area, bool unlocked) { int i = Mathf.Clamp(area, 0, AreaCount - 1); zoneUnlocked[i] = unlocked; }
     }

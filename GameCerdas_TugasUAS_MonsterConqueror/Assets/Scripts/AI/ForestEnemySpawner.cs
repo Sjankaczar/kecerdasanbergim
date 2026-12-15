@@ -9,8 +9,19 @@ namespace MonsterConqueror.AI
     {
         // Level-one solo duel: 26 light hits, before companions become available.
         private const int QueenHp = 260, QueenArmor = 2, QueenDamage = 13;
+        // Level tetap tiap boss per area: Love Bomb 20, Goblin 10, Fungi 30.
+        private static readonly int[] BossLevels = { 20, 10, 30 };
+        private const int EnemyHealthPerLevel = 8;
         private const float CharacterVisualScale = 0.5f;
         private static Material sharedEnemyMaterial;
+
+        // Rumus stat boss (sama untuk semua boss, hanya level yang membedakan):
+        // HP  = 100 + 30 x level
+        // DMG = 8 + level
+        // DEF = level / 5
+        private static int BossHealth(int level) => 100 + 30 * level;
+        private static int BossDamage(int level) => 8 + level;
+        private static int BossDefense(int level) => level / 5;
 
         public static void Spawn(
             List<Vector3> forestCells,
@@ -181,7 +192,7 @@ namespace MonsterConqueror.AI
             }
             if (loveBiome && loveBiome.queenCount > 0)
                 EnsureBoss(0, loveBiome.queen, "Love_Bomb_Monsters", "Love_Bomb_Queen_1", 3);
-            EnsureBoss(1, goblinBoss, "Goblin_Boss", "GoblinBoss_1", 2.2f);
+            EnsureBoss(1, goblinBoss, "Goblin_Boss", "GoblinBoss_1", 4.4f);
             if (bossFungiCount > 0) EnsureBoss(2, bossFungi, "Fungal_Enemies", "Fungi_Boss_1", 3.2f);
             GameObject player = FindPlayer();
             if (player == null && playerPrefab != null) player = Object.Instantiate(playerPrefab);
@@ -202,6 +213,7 @@ namespace MonsterConqueror.AI
                 respawn.SetSpawn(spawnZone);
                 respawn.PlaceAtCheckpoint();
                 campaign.Begin(player, parent);
+                RestoreDefeatedBosses(campaign);
                 Vector3 sample = spawnZone.SpawnPoint + new Vector3(1.1f, 0, 1.2f);
                 MeatPickup.Spawn(campaign.transform, NavMesh.SamplePosition(sample, out var pickup, 1f,
                     NavMesh.AllAreas) ? pickup.position : spawnZone.SpawnPoint, false);
@@ -418,7 +430,7 @@ namespace MonsterConqueror.AI
             Transform group = new GameObject("Goblin_Boss").transform;
             group.SetParent(root, false);
             CreateEnemy("GoblinBoss_1", group, hit.position, hit.position, Mathf.Max(2f, roamRadius * 0.6f),
-                perceptionRange * 1.2f, perceptionAngle, prefab, 2.2f, ground,
+                perceptionRange * 1.2f, perceptionAngle, prefab, 4.4f, ground,
                 420, 5, 18, 2f, 250, 1.5f, 2.1f);
             Debug.Log("[ForestEnemySpawner] 1 Goblin Boss dibuat di kawasan perumahan area goblin.");
             return 1;
@@ -434,7 +446,8 @@ namespace MonsterConqueror.AI
             var campaign = parent.GetComponentInParent<Campaign>();
             int area = parent.name.StartsWith("Love_Bomb") ? 0 : parent.name == "Fungal_Enemies" ? 2 : 1;
             bool boss = name.StartsWith("Love_Bomb_Queen") || name.StartsWith("GoblinBoss") || name.StartsWith("Fungi_Boss");
-            int level = boss || !campaign.Progress ? 1 : 1 + campaign.Progress.GetThreat(area) / 5;
+            int level = boss ? BossLevels[Mathf.Clamp(area, 0, BossLevels.Length - 1)]
+                : !campaign.Progress ? 1 : 1 + campaign.Progress.GetThreat(area) / 5;
             GameObject enemy = new GameObject(name);
             enemy.transform.SetParent(parent, false);
             enemy.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
@@ -488,10 +501,24 @@ namespace MonsterConqueror.AI
             CombatantHealth health = enemy.AddComponent<CombatantHealth>();
             int resolvedHealth = configuredHealth > 0 ? configuredHealth : Mathf.RoundToInt(height < 1.1f ? 45 : 75);
             int resolvedDefense = configuredDefense >= 0 ? configuredDefense : Mathf.RoundToInt(height < 1.1f ? 1 : 3);
-            health.Configure(resolvedHealth + (level - 1) * 8, resolvedDefense);
-            configuredDamage += level - 1;
+            int attackDamage = configuredDamage;
+
+            if (boss)
+            {
+                // Boss memakai rumus level, bukan base stat per boss yang berbeda-beda.
+                resolvedHealth = BossHealth(level);
+                resolvedDefense = BossDefense(level);
+                attackDamage = BossDamage(level);
+            }
+            else
+            {
+                resolvedHealth += (level - 1) * EnemyHealthPerLevel;
+                attackDamage += level - 1;
+            }
+
+            health.Configure(resolvedHealth, resolvedDefense);
             enemy.AddComponent<MonsterConqueror.UI.EnemyHealthBar>().Configure(height);
-            enemy.AddComponent<EnemyCombatAI>().Configure(configuredDamage, configuredReward, configuredCooldown,
+            enemy.AddComponent<EnemyCombatAI>().Configure(attackDamage, configuredReward, configuredCooldown,
                 height > 2.5f ? 2.6f : height > 1.4f ? 1.9f : 1.5f);
             if (visual != null && visual.TryGetComponent(out LoveBombMonsterGait gait))
             {
@@ -513,12 +540,33 @@ namespace MonsterConqueror.AI
                 campaign.RegisterBoss(area, combat, prefab);
             else
             {
-                int baseDamage = configuredDamage - (level - 1);
+                int baseDamage = configuredDamage;
                 campaign.RegisterMember(parent, area, combat, () =>
                     CreateEnemy(name, parent, position, center, roamRadius, perceptionRange, perceptionAngle,
                         prefab, height, ground, configuredHealth, configuredDefense, baseDamage,
                         configuredCooldown, configuredReward, patrolSpeed, chaseSpeed));
             }
+        }
+
+        // Boss yang sudah dikalahkan di sesi ini dipulihkan sebagai corpse recruitable,
+        // bukan sebagai boss aktif yang harus dilawan ulang.
+        private static void RestoreDefeatedBosses(Campaign campaign)
+        {
+            if (campaign == null || campaign.Progress == null)
+                return;
+
+            bool changed = false;
+            for (int area = 0; area < campaign.Bosses.Length; area++)
+            {
+                BossEncounter boss = campaign.Bosses[area];
+                if (boss == null || !campaign.Progress.IsBossDefeated(area))
+                    continue;
+                if (!boss.Defeated)
+                    boss.RestoreDefeatedState();
+                changed = true;
+            }
+            if (changed)
+                campaign.Refresh();
         }
 
         private static GameObject FindPlayer()

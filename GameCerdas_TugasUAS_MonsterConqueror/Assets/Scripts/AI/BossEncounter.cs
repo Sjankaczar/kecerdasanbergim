@@ -48,6 +48,39 @@ namespace MonsterConqueror.AI
             campaign.Defeat(area);
         }
 
+        /// <summary>
+        /// Memulihkan boss yang sudah pernah dikalahkan di sesi ini ke kondisi defeated,
+        /// tanpa memicu reward/unlock ulang. Dipakai saat dunia di-generate ulang agar
+        /// boss tersebut tidak muncul lagi sebagai boss yang harus dilawan.
+        /// </summary>
+        public void RestoreDefeatedState()
+        {
+            if (Defeated) return;
+            State = Phase.Defeated;
+            if (ring != null) ring.enabled = false;
+
+            var health = GetComponent<CombatantHealth>();
+            if (health != null) health.MarkDefeated();
+
+            if (agent != null)
+            {
+                if (agent.isOnNavMesh) agent.isStopped = true;
+                agent.enabled = false;
+            }
+
+            var fsm = GetComponent<ForestEnemyFSM>();
+            if (fsm != null) fsm.enabled = false;
+
+            var trigger = GetComponent<CapsuleCollider>();
+            if (trigger != null)
+            {
+                trigger.isTrigger = true;
+                trigger.enabled = true;
+            }
+
+            transform.localScale *= .7f;
+        }
+
         public bool Threatens(Vector3 position) =>
             State == Phase.Telegraph && until - Time.time <= .6f && Inside(position);
 

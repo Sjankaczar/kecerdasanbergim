@@ -97,6 +97,7 @@ namespace MonsterConqueror.AI
 
         public void Defeat(int area)
         {
+            Progress.SetBossDefeated(area, true);
             Progress.AdjustThreat(area, 5);
             if (area < 2)
             {
@@ -149,8 +150,9 @@ namespace MonsterConqueror.AI
             foreach (var enemy in GetComponentsInChildren<EnemyCombatAI>(true))
             {
                 var boss = enemy.GetComponent<BossEncounter>();
+                bool zoneAvailable = Progress.IsZoneUnlocked(enemy.Area) || enemy.Area == 1;
                 bool active = !Progress.Completed && (!boss ||
-                    (Progress.IsZoneUnlocked(enemy.Area) && !Progress.IsBossRecruited(enemy.Area)));
+                    (zoneAvailable && !Progress.IsBossRecruited(enemy.Area)));
                 enemy.gameObject.SetActive(active);
             }
             if (Ally && !Progress.IsBossInRoster(Ally.Area)) Select(-1);

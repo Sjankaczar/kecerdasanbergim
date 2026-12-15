@@ -16,12 +16,17 @@ namespace MonsterConqueror.AI
         Texture2D companyCardNormal;
         Texture2D companyCardSelected;
         Texture2D[] companyBossArt = new Texture2D[3];
+        Texture2D recruitPromptTexture;
+        Texture2D keycapTexture;
         GUIStyle companyTitle, companyCaption;
+        GUIStyle recruitKeyStyle, recruitLabelStyle;
         void Start()
         {
             game = GetComponent<Campaign>();
             data = game.Progress;
             panelTexture = Resources.Load<Texture2D>("UI/CompanionPanel");
+            recruitPromptTexture = Resources.Load<Texture2D>("UI/TombolInteract");
+            keycapTexture = CreateKeycapTexture();
             companyCardNormal = Resources.Load<Texture2D>("UI/CompanyCards/CardNormal");
             companyCardSelected = Resources.Load<Texture2D>("UI/CompanyCards/CardSelected");
             string[] portraitNames = { "BossLoveBomb", "BossGoblin", "BossFungi" };
@@ -35,6 +40,7 @@ namespace MonsterConqueror.AI
         void OnDestroy()
         {
             if (input) input.CommandMenuRequested -= Roster;
+            if (keycapTexture) Destroy(keycapTexture);
             Open = false;
         }
         void Roster() => Toggle(false);
@@ -99,21 +105,111 @@ namespace MonsterConqueror.AI
             GUI.Label(new Rect(x, y+9*scale, width, 24*scale), "HIDDEN ACHIEVEMENT UNLOCKED", achievementCaption);
             GUI.Label(new Rect(x, y+30*scale, width, 46*scale), "Monster Conqueror", achievementTitle);
         }
+        void DrawRecruitPrompt(string prompt)
+        {
+            if (recruitKeyStyle == null)
+            {
+                recruitKeyStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
+                };
+                recruitLabelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold,
+                    clipping = TextClipping.Clip
+                };
+            }
+            float screenScale = Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), .65f, 1.5f);
+            float width = 760f * .7f * screenScale;
+            float height = width * 416f / 2200f;
+            float x = (Screen.width - width) * .5f;
+            float y = Screen.height - height - 48f * screenScale;
+            Rect banner = new Rect(x, y, width, height);
+            if (recruitPromptTexture)
+                GUI.DrawTexture(banner, recruitPromptTexture, ScaleMode.StretchToFill, true);
+            else
+                GUI.Box(banner, GUIContent.none);
+
+            string label = prompt.StartsWith("[E] ") ? prompt.Substring(4) : prompt;
+            label = label.ToUpperInvariant();
+            float keySize = height * .34f;
+            Rect keyRect = new Rect(x + width * .128f, y + (height - keySize) * .5f + 8f, keySize, keySize);
+            if (keycapTexture)
+                GUI.DrawTexture(keyRect, keycapTexture, ScaleMode.StretchToFill, true);
+            else
+                GUI.Box(keyRect, GUIContent.none);
+            recruitKeyStyle.fontSize = Mathf.RoundToInt(keySize * .64f);
+            SetTextColorForAllStates(recruitKeyStyle, new Color(.27f, .20f, .115f));
+            GUI.Label(keyRect, "E", recruitKeyStyle);
+
+            float labelWidth = width * .69f;
+            Rect labelRect = new Rect(x + width * .21f, y + height * .23f + 8f, labelWidth, height * .54f);
+            int fontSize = Mathf.RoundToInt(height * .225f);
+            recruitLabelStyle.fontSize = fontSize;
+            SetTextColorForAllStates(recruitLabelStyle, new Color(.29f, .22f, .13f));
+            while (fontSize > 10 && recruitLabelStyle.CalcSize(new GUIContent(label)).x > labelWidth)
+            {
+                fontSize--;
+                recruitLabelStyle.fontSize = fontSize;
+            }
+            GUI.Label(labelRect, label, recruitLabelStyle);
+        }
+        static Texture2D CreateKeycapTexture()
+        {
+            const int size = 96;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "InteractKeycap",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            Color fill = new Color32(0xF1, 0xE4, 0xC7, 0xFF);
+            Color edge = new Color32(0x7A, 0x5F, 0x38, 0xFF);
+            float half = size * .5f;
+            float extent = half - 2f;
+            float radius = size * .18f;
+            float border = size * .065f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float qx = Mathf.Abs(x + .5f - half) - (extent - radius);
+                    float qy = Mathf.Abs(y + .5f - half) - (extent - radius);
+                    float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) +
+                        Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+                    float distance = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+                    if (distance >= .5f) { texture.SetPixel(x, y, Color.clear); continue; }
+                    Color color = distance > -border ? edge : fill;
+                    color.a = Mathf.Clamp01(.5f - distance);
+                    texture.SetPixel(x, y, color);
+                }
+            }
+            texture.Apply();
+            return texture;
+        }
         void OnGUI()
         {
             if (!data || Time.timeScale == 0) return;
             var ally = game.Ally;
-            string prompt = data.GetComponent<PlayerInteractionController>().CurrentTarget?.InteractionPrompt;
+            var target = data.GetComponent<PlayerInteractionController>().CurrentTarget;
+            string prompt = target?.InteractionPrompt;
+            bool recruitPrompt = target is BossEncounter boss && boss.Defeated && !string.IsNullOrEmpty(prompt);
+            if (recruitPrompt)
+                DrawRecruitPrompt(prompt);
             if (data.Completed && !Open && Time.time < game.NoticeUntil + 3) DrawAchievement();
             string status = data.Completed ? "Monster Conqueror   /   Fungi recruited" :
-                !string.IsNullOrEmpty(prompt) ? prompt : Time.time < game.NoticeUntil ? game.Notice :
+                !string.IsNullOrEmpty(prompt) && !recruitPrompt ? prompt :
+                Time.time < game.NoticeUntil ? game.Notice :
+                recruitPrompt ? "" :
                 !data.IsZoneUnlocked(1) ? "Defeat the Love Bomb Queen" :
                 !data.IsZoneUnlocked(2) ? "Defeat the Goblin Boss" : "Recruit the Fungi Boss";
             if (!Open)
             {
-                GUI.Box(new Rect(Screen.width/2f-190, Screen.height-74,380,58),
-                    status + (data.Completed ? "\n[Q] Roster" : "\n[Q] Roster    [F3] Developer") +
-                    (ally ? $"\n{Campaign.Names[ally.Area]}    {ally.Health.CurrentHealth} HP    {ally.Command} / {ally.Action}" : ""));
+                string body = string.IsNullOrEmpty(status) ? "" : status + "\n";
+                body += (data.Completed ? "[Q] Roster" : "[Q] Roster    [F3] Developer") +
+                    (ally ? $"\n{Campaign.Names[ally.Area]}    {ally.Health.CurrentHealth} HP    {ally.Command} / {ally.Action}" : "");
+                GUI.Box(new Rect(Screen.width/2f-190, Screen.height-74,380,58), body);
                 return;
             }
 
