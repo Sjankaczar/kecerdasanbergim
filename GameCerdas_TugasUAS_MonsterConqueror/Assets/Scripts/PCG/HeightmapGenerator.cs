@@ -138,6 +138,113 @@ namespace MonsterConqueror.PCG
             }
         }
 
+        public static void FlattenGoblinHousePads(float[,] heightmap, WorldFeatures features, WorldConfig config)
+        {
+            if (heightmap == null || features == null || config == null)
+                return;
+
+            int width = heightmap.GetLength(0);
+            int height = heightmap.GetLength(1);
+
+            if (features.goblinFenceCompounds != null)
+            {
+                foreach (GoblinFenceCompound compound in features.goblinFenceCompounds)
+                {
+                    int cx = Mathf.Clamp(Mathf.RoundToInt(compound.center.x), 0, width - 1);
+                    int cz = Mathf.Clamp(Mathf.RoundToInt(compound.center.y), 0, height - 1);
+                    float targetHeight = heightmap[cx, cz];
+                    float flatRadius = compound.radiusTiles + 0.35f;
+                    FlattenCircularPad(heightmap, compound.center, flatRadius, flatRadius + 1.8f, targetHeight);
+                }
+            }
+
+            if (features.goblinHouseCells == null || features.goblinHouseCells.Count == 0)
+                return;
+
+            float flatRadiusTiles = Mathf.Max(2f, features.goblinHouseRadiusTiles);
+            float blendRadiusTiles = flatRadiusTiles + 1.15f;
+            int count = features.goblinHouseCells.Count;
+            float[] targets = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                Vector2Int cell = features.goblinHouseCells[i];
+                if (cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height)
+                    targets[i] = heightmap[cell.x, cell.y];
+            }
+            for (int i = 0; i < count; i++)
+            {
+                Vector2Int cell = features.goblinHouseCells[i];
+                FlattenCircularPad(heightmap, new Vector2(cell.x, cell.y), flatRadiusTiles, blendRadiusTiles,
+                    targets[i]);
+            }
+        }
+
+        private static void FlattenCircularPad(float[,] heightmap, Vector2 center, float flatRadius,
+            float blendRadius, float targetHeight)
+        {
+            int width = heightmap.GetLength(0);
+            int height = heightmap.GetLength(1);
+            int minX = Mathf.Max(0, Mathf.FloorToInt(center.x - blendRadius));
+            int maxX = Mathf.Min(width - 1, Mathf.CeilToInt(center.x + blendRadius));
+            int minZ = Mathf.Max(0, Mathf.FloorToInt(center.y - blendRadius));
+            int maxZ = Mathf.Min(height - 1, Mathf.CeilToInt(center.y + blendRadius));
+            for (int z = minZ; z <= maxZ; z++)
+            {
+                for (int x = minX; x <= maxX; x++)
+                {
+                    float dx = x - center.x;
+                    float dz = z - center.y;
+                    float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (dist > blendRadius) continue;
+                    if (dist <= flatRadius)
+                    {
+                        heightmap[x, z] = targetHeight;
+                    }
+                    else
+                    {
+                        float t = (dist - flatRadius) / (blendRadius - flatRadius);
+                        float blend = Mathf.SmoothStep(0f, 1f, t);
+                        heightmap[x, z] = Mathf.Lerp(targetHeight, heightmap[x, z], blend);
+                    }
+                }
+            }
+        }
+
+        public static void FlattenGoblinArena(float[,] heightmap, WorldFeatures features)
+        {
+            if (features == null || !features.goblinArenaSitePlaced) return;
+
+            int width = heightmap.GetLength(0);
+            int height = heightmap.GetLength(1);
+            RectInt footprint = features.goblinArenaFootprintTiles;
+            Vector2Int arenaCell = features.goblinArenaCell;
+            float targetHeight = heightmap[Mathf.Clamp(arenaCell.x, 0, width - 1), Mathf.Clamp(arenaCell.y, 0, height - 1)];
+            float blendTiles = 2f;
+            int minX = Mathf.Max(0, footprint.xMin - Mathf.CeilToInt(blendTiles));
+            int maxX = Mathf.Min(width - 1, footprint.xMax - 1 + Mathf.CeilToInt(blendTiles));
+            int minZ = Mathf.Max(0, footprint.yMin - Mathf.CeilToInt(blendTiles));
+            int maxZ = Mathf.Min(height - 1, footprint.yMax - 1 + Mathf.CeilToInt(blendTiles));
+
+            for (int z = minZ; z <= maxZ; z++)
+            {
+                for (int x = minX; x <= maxX; x++)
+                {
+                    float dx = x < footprint.xMin ? footprint.xMin - x : x > footprint.xMax - 1 ? x - (footprint.xMax - 1) : 0f;
+                    float dz = z < footprint.yMin ? footprint.yMin - z : z > footprint.yMax - 1 ? z - (footprint.yMax - 1) : 0f;
+                    float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                    if (dist <= 0f)
+                    {
+                        heightmap[x, z] = targetHeight;
+                    }
+                    else if (dist < blendTiles)
+                    {
+                        float blend = Mathf.SmoothStep(0f, 1f, dist / blendTiles);
+                        heightmap[x, z] = Mathf.Lerp(targetHeight, heightmap[x, z], blend);
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// Meratakan medan di sepanjang jalur jalan secara melintang (cross-section) sehingga jalan TIDAK miring ke samping.
         /// Sepanjang arah jalan, ketinggian naik/turun secara halus dan gradual (longitudinal grading).

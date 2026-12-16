@@ -220,13 +220,26 @@ namespace MonsterConqueror.PCG
                 useLoveBombBiome ? loveBombAreaId : -1
             );
 
-            // 6. Bangun Jaringan Jalan A* (Sirkuit Segitiga Antardesa + Cabang Posko + Chaikin Smoothing)
-            PathBuilder.BuildPaths(features, heightmap, config);
+            // 5b. Tentukan lokasi Goblin Arena (arena + ramp) sebelum jalan dibuat agar
+            //     jalan, posko, rumah, dan pohon menghindari footprint arena.
+            if (goblinBiome != null && goblinBiome.enabled && goblinBiome.arenaPrefab != null)
+                WorldBuilder.PlaceGoblinArenaSite(features, partition.areaMap, heightmap, config, goblinBiome);
+
+            // 6. Bangun Jalan Utama A* lalu tempatkan posko di luar jalan utama,
+            //    lalu bangun jalan cabang buntu dari gerbang posko ke jalan utama.
+            PathBuilder.BuildMainRoads(features, heightmap, config);
+            PathBuilder.BuildGoblinArenaAccessPath(features, heightmap, config);
+            ZonePlacer.PlaceOutposts(features, partition.areaMap, partition.areaSizes, heightmap, config, prng);
+            PathBuilder.BuildOutpostBranches(features, heightmap, config);
+            if (goblinBiome != null && goblinBiome.enabled)
+                WorldBuilder.PlanGoblinVillageLayout(features, config, partition.areaMap, goblinBiome);
 
             // 7. Ratakan Heightmap di sekitar desa, posko, dan sepanjang jalan (Jalan tidak miring ke samping)
             HeightmapGenerator.FlattenVillages(heightmap, features.villages, config);
             HeightmapGenerator.FlattenOutposts(heightmap, features.outposts, config);
+            HeightmapGenerator.FlattenGoblinHousePads(heightmap, features, config);
             HeightmapGenerator.GradeRoadsAndPaths(heightmap, features.roadPolylines, config);
+            HeightmapGenerator.FlattenGoblinArena(heightmap, features);
 
             // 8. Tentukan Warna Permukaan (Ambil dari Material jika ada, atau gunakan warna di config)
             Color cArea1 = matArea1 != null ? matArea1.color : config.area1Color;
@@ -250,6 +263,13 @@ namespace MonsterConqueror.PCG
                 else if (loveBombAreaId == 2) cArea3 = loveBombBiome.terrainColor;
             }
 
+            if (goblinBiome != null && goblinBiome.enabled)
+            {
+                if (goblinBiome.territoryAreaId == 0) cArea1 = goblinBiome.terrainColor;
+                else if (goblinBiome.territoryAreaId == 1) cArea2 = goblinBiome.terrainColor;
+                else if (goblinBiome.territoryAreaId == 2) cArea3 = goblinBiome.terrainColor;
+            }
+
             // 9. Buat Procedural Continuous 3D Mesh + High-Res Anti-Aliased Surface Texture
             // Mengeliminasi 100% pola tangga / kotak-kotak pada sumbu X dan Z!
             GameObject terrain = TerrainMeshGenerator.CreateTerrainObject(
@@ -266,6 +286,8 @@ namespace MonsterConqueror.PCG
                 fungiBiome != null ? fungiBiome.forestFloorColor : cForest,
                 useLoveBombBiome ? loveBombAreaId : -1,
                 loveBombBiome != null ? loveBombBiome.forestFloorColor : cForest,
+                goblinBiome != null && goblinBiome.enabled ? goblinBiome.territoryAreaId : -1,
+                goblinBiome != null ? goblinBiome.forestFloorColor : cForest,
                 levelRoot
             );
 
@@ -315,7 +337,11 @@ namespace MonsterConqueror.PCG
             );
 
             if (goblinBiome != null && goblinBiome.enabled)
+            {
                 goblinBiome.PlaceTrees(partition.areaMap, features, heightmap, config, currentSeed, levelRoot);
+                GoblinDesertEnvironment.PlaceDesertScatter(features, partition.areaMap, heightmap, config,
+                    goblinBiome, currentSeed, levelRoot);
+            }
 
             if (useLoveBombBiome)
             {
@@ -334,7 +360,7 @@ namespace MonsterConqueror.PCG
 
             Debug.Log($"[WorldGenerator] Sukses men-generate dunia mulus! Seed: {currentSeed} | Desa: {totalVillages} | Posko: {totalOutposts} | Garis Jalan: {features.roadPolylines.Count} | Sel Hutan (Closed): {features.forestCells.Count}");
 
-            // 11. Tentukan titik spawn Goblin Boss: tengah kawasan perumahan (desa) area goblin.
+            // 11. Tentukan titik spawn Goblin Boss: permukaan Goblin Arena di desa area goblin.
             GameObject goblinBossPrefab = null;
             Vector3 goblinBossPosition = default;
             if (goblinBiome != null && goblinBiome.enabled)
@@ -342,14 +368,21 @@ namespace MonsterConqueror.PCG
                 goblinBossPrefab = goblinBiome.bossEnemy;
                 if (goblinBossPrefab != null)
                 {
-                    foreach (VillageData village in features.villages)
+                    if (features.hasGoblinArena)
                     {
-                        if (village.areaId != goblinBiome.territoryAreaId)
-                            continue;
-                        float bossY = HeightmapGenerator.GetInterpolatedHeight(heightmap, village.center.x, village.center.y);
-                        goblinBossPosition = new Vector3(village.center.x * config.tileSize, bossY,
-                            village.center.y * config.tileSize);
-                        break;
+                        goblinBossPosition = features.goblinArenaBossPosition;
+                    }
+                    else
+                    {
+                        foreach (VillageData village in features.villages)
+                        {
+                            if (village.areaId != goblinBiome.territoryAreaId)
+                                continue;
+                            float bossY = HeightmapGenerator.GetInterpolatedHeight(heightmap, village.center.x, village.center.y);
+                            goblinBossPosition = new Vector3(village.center.x * config.tileSize, bossY,
+                                village.center.y * config.tileSize);
+                            break;
+                        }
                     }
                 }
             }
@@ -398,6 +431,10 @@ namespace MonsterConqueror.PCG
                     terrain.GetComponent<Collider>(), areaSpawnCandidates, villageSpawnPoints,
                     goblinBossPrefab, goblinBossPosition));
             }
+
+            // Ambil snapshot peta setelah seluruh prefab (rumah, pohon, posko) selesai dibuat.
+            if (worldMap != null)
+                worldMap.RequestCapture();
         }
 
         private List<Vector3> FindLoveBombVillageSpawnPoints(WorldFeatures features, int[,] areaMap,
@@ -473,6 +510,12 @@ namespace MonsterConqueror.PCG
 
         public void ClearWorld()
         {
+            if (generationRoutine != null)
+            {
+                StopCoroutine(generationRoutine);
+                generationRoutine = null;
+            }
+
             if (levelRoot != null)
             {
                 if (Application.isPlaying)
@@ -500,6 +543,12 @@ namespace MonsterConqueror.PCG
             GameObject goblinBossPrefab, Vector3 goblinBossPosition)
         {
             yield return null;
+
+            if (levelRoot == null)
+            {
+                generationRoutine = null;
+                yield break;
+            }
 
             if (navMeshSurface != null)
             {

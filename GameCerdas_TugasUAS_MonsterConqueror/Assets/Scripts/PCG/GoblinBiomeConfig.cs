@@ -10,10 +10,45 @@ namespace MonsterConqueror.PCG
         public bool enabled = true;
         [Range(0, 2)] public int territoryAreaId = 1;
 
+        [Header("Desert Terrain")]
+        public Color terrainColor = new Color(0.84f, 0.68f, 0.44f, 1f);
+        public Color forestFloorColor = new Color(0.62f, 0.48f, 0.31f, 1f);
+        public Color rampColor = new Color(0.47f, 0.34f, 0.22f, 1f);
+
+        [Header("Desert Scatter")]
+        public GameObject[] rockPrefabs;
+        public GameObject[] cliffPrefabs;
+        public GameObject[] cactusPrefabs;
+        public GameObject[] bushPrefabs;
+        public GameObject[] bonePrefabs;
+        public GameObject campfirePrefab;
+        public GameObject bannerPrefab;
+        public GameObject watchtowerPrefab;
+        public GameObject brazierPrefab;
+        public GameObject villageFencePrefab;
+        [Min(1f)] public float rockSpacing = 5f;
+        [Min(1f)] public float cactusSpacing = 11f;
+        [Min(1f)] public float bushSpacing = 3.5f;
+        [Min(1f)] public float boneSpacing = 16f;
+        [Min(1f)] public float cliffSpacing = 22f;
+        [Range(0f, 2f)] public float maxScatterSlope = 0.55f;
+
         [Header("Settlement Prefabs")]
         public GameObject[] villageTents;
         public GameObject chieftainHouse;
         public GameObject[] outpostTents;
+        [Tooltip("Jumlah rumah goblin yang disebar di wilayah goblin, dikelompokkan ke beberapa kawasan berpagar melingkar.")]
+        [Range(6, 40)] public int villageHouseCount = 20;
+
+        [Header("Goblin Arena")]
+        [Tooltip("Arena utama di tengah desa goblin. Pusat permukaan arena menjadi titik pijakan Goblin Boss.")]
+        public GameObject arenaPrefab;
+
+        [Header("Goblin Outpost Walls")]
+        [Tooltip("Prefab tembok di sekeliling outpost goblin.")]
+        public GameObject outpostWallPrefab;
+        [Tooltip("Radius penempatan barikade dari pusat outpost (dalam tile). Lebih kecil = lebih dekat ke outpost.")]
+        [Min(0.5f)] public float outpostWallRadius = 1.8f;
 
         [Header("Forest Prefabs")]
         public GameObject[] treePrefabs;

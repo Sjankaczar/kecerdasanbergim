@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 #if ENABLE_INPUT_SYSTEM
@@ -26,13 +28,152 @@ namespace MonsterConqueror.UI
         private const float MapViewFraction = 0.42f;
         private Vector2 lastCanvasSize;
         private bool expanded;
+        private RenderTexture mapTexture;
+        private Camera captureCamera;
+        private Coroutine captureRoutine;
+        private bool charactersHidden;
+        private bool fogWasEnabled;
+        private bool fogRestorePending;
+        private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
 
         public void SetTerrain(GameObject terrainObject)
         {
             terrain = terrainObject.transform;
             mapBounds = terrainObject.GetComponent<MeshFilter>().sharedMesh.bounds;
+            // Tekstur tanah dipakai sebagai cadangan sampai snapshot 3D selesai dirender.
             mapImage.texture = terrainObject.GetComponent<MeshRenderer>().sharedMaterial.mainTexture;
             UpdateLayout();
+        }
+
+        /// <summary>
+        /// Mengambil snapshot tampak atas seluruh dunia (tanah + prefab di atasnya)
+        /// ke RenderTexture yang dipakai panel peta.
+        /// </summary>
+        public void RequestCapture()
+        {
+            if (!isActiveAndEnabled || terrain == null)
+                return;
+            if (captureRoutine != null)
+            {
+                StopCoroutine(captureRoutine);
+                captureRoutine = null;
+                RestoreCaptureState();
+            }
+            captureRoutine = StartCoroutine(CaptureWorldRoutine());
+        }
+
+        private IEnumerator CaptureWorldRoutine()
+        {
+            // Tunggu satu frame agar seluruh prefab hasil generate selesai dibuat.
+            yield return null;
+
+            EnsureCaptureCamera();
+            PositionCaptureCamera();
+
+            // Peta tidak perlu kabut; karakter disembunyikan karena penanda pemain
+            // sudah digambar terpisah di panel.
+            fogWasEnabled = RenderSettings.fog;
+            fogRestorePending = true;
+            RenderSettings.fog = false;
+            HideCharacters();
+            captureCamera.enabled = true;
+            // Biarkan render pipeline menggambar satu frame ke texture.
+            yield return null;
+            captureCamera.enabled = false;
+            RestoreCaptureState();
+
+            mapImage.texture = mapTexture;
+            captureRoutine = null;
+        }
+
+        private void RestoreCaptureState()
+        {
+            if (charactersHidden)
+                RestoreCharacters();
+            if (fogRestorePending)
+            {
+                RenderSettings.fog = fogWasEnabled;
+                fogRestorePending = false;
+            }
+        }
+
+        private void EnsureCaptureCamera()
+        {
+            if (captureCamera != null && mapTexture != null)
+                return;
+
+            const int resolution = 1024;
+            mapTexture = new RenderTexture(resolution, resolution, 24, RenderTextureFormat.Default)
+            {
+                name = "WorldMapSnapshot",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            mapTexture.Create();
+
+            GameObject cameraObject = new GameObject("WorldMapCaptureCamera");
+            cameraObject.transform.SetParent(transform, false);
+            captureCamera = cameraObject.AddComponent<Camera>();
+            captureCamera.enabled = false;
+            captureCamera.orthographic = true;
+            captureCamera.clearFlags = CameraClearFlags.SolidColor;
+            captureCamera.backgroundColor = new Color(0.05f, 0.06f, 0.08f, 1f);
+            captureCamera.nearClipPlane = 0.1f;
+            captureCamera.farClipPlane = 1000f;
+            captureCamera.allowHDR = false;
+            captureCamera.allowMSAA = false;
+            captureCamera.useOcclusionCulling = false;
+            captureCamera.depth = -100f;
+            captureCamera.targetTexture = mapTexture;
+        }
+
+        private void PositionCaptureCamera()
+        {
+            Vector3 center = terrain.TransformPoint(mapBounds.center);
+            Vector3 size = terrain.TransformVector(mapBounds.size);
+            float footprint = Mathf.Max(Mathf.Abs(size.x), Mathf.Abs(size.z));
+            captureCamera.transform.position = new Vector3(center.x, center.y + 200f, center.z);
+            // Menghadap ke bawah dengan up +Z agar orientasi snapshot sama dengan UV peta.
+            captureCamera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            captureCamera.orthographicSize = footprint * 0.5f;
+            captureCamera.aspect = 1f;
+        }
+
+        private void HideCharacters()
+        {
+            hiddenRenderers.Clear();
+            if (player != null)
+                HideRenderers(player);
+
+            GameObject enemyRoot = GameObject.Find("Forest_Enemy_Packs");
+            if (enemyRoot != null)
+                HideRenderers(enemyRoot.transform);
+
+            charactersHidden = true;
+        }
+
+        private void HideRenderers(Transform root)
+        {
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                // Lewati renderer yang memang sudah dimatikan (misalnya capsule bawaan
+                // player yang disembunyikan oleh PlayerModelVisual) agar tidak ikut menyala lagi.
+                if (!renderer.enabled)
+                    continue;
+                renderer.enabled = false;
+                hiddenRenderers.Add(renderer);
+            }
+        }
+
+        private void RestoreCharacters()
+        {
+            foreach (Renderer renderer in hiddenRenderers)
+            {
+                if (renderer != null)
+                    renderer.enabled = true;
+            }
+            hiddenRenderers.Clear();
+            charactersHidden = false;
         }
 
         public void SetPlayer(Transform newPlayer)
@@ -194,6 +335,23 @@ namespace MonsterConqueror.UI
             float labelScale = size / 184f;
             areaLabel.fontSize = Mathf.RoundToInt(10f * labelScale);
             coordinatesLabel.fontSize = Mathf.RoundToInt(8f * labelScale);
+        }
+
+        private void OnDestroy()
+        {
+            if (captureRoutine != null)
+            {
+                StopCoroutine(captureRoutine);
+                captureRoutine = null;
+            }
+            RestoreCaptureState();
+            if (mapImage != null)
+                mapImage.texture = null;
+            if (mapTexture != null)
+            {
+                mapTexture.Release();
+                Destroy(mapTexture);
+            }
         }
 
         private static void SetLabelRegion(RectTransform rect, float minX, float minY, float maxX, float maxY)

@@ -24,7 +24,9 @@ namespace MonsterConqueror.PCG
             int fungiAreaId,
             Color fungiForestColor,
             int loveBombAreaId,
-            Color loveBombForestColor)
+            Color loveBombForestColor,
+            int goblinAreaId,
+            Color goblinForestColor)
         {
             int texWidth = config.textureResolution;
             int texHeight = config.textureResolution;
@@ -156,7 +158,8 @@ namespace MonsterConqueror.PCG
                                 ? Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(-0.75f, 0.75f, sdfPixels))
                                 : Mathf.SmoothStep(0.75f, -0.75f, sdfPixels);
                             Color forestSurface = areaId == fungiAreaId ? fungiForestColor :
-                                areaId == loveBombAreaId ? loveBombForestColor : cForest;
+                                areaId == loveBombAreaId ? loveBombForestColor :
+                                areaId == goblinAreaId ? goblinForestColor : cForest;
                             finalColor = Color.Lerp(finalColor, forestSurface, forestAlpha);
                         }
                     }
@@ -168,13 +171,52 @@ namespace MonsterConqueror.PCG
                         finalColor *= 0.88f + patches * 0.18f + blades * 0.08f;
                         finalColor.a = 1f;
                     }
+                    else if (areaId == goblinAreaId)
+                    {
+                        float macro = Mathf.PerlinNoise(gx * 0.14f + 11.3f, gz * 0.14f + 5.7f);
+                        float patches = Mathf.PerlinNoise(gx * 0.42f + 40.2f, gz * 0.42f + 27.9f);
+                        float detail = Mathf.PerlinNoise(gx * 1.8f + 4.4f, gz * 1.8f + 18.6f);
+                        float grain = Mathf.PerlinNoise(gx * 7.5f + 22.1f, gz * 7.5f + 9.8f);
+                        float ripple = Mathf.Sin(
+                            (gx * 1.05f + gz * 0.35f) +
+                            Mathf.PerlinNoise(gx * 0.20f + 9.1f, gz * 0.20f + 3.8f) * 5f) * 0.5f + 0.5f;
+                        float shade = 0.75f + macro * 0.34f + patches * 0.16f +
+                                      (detail - 0.5f) * 0.10f + (ripple - 0.5f) * 0.09f +
+                                      (grain - 0.5f) * 0.08f;
+                        finalColor *= Mathf.Clamp(shade, 0.58f, 1.18f);
+
+                        float pebble = Mathf.PerlinNoise(gx * 12.5f + 33.7f, gz * 12.5f + 7.2f);
+                        if (pebble > 0.77f)
+                            finalColor *= Mathf.Lerp(1f, 0.78f, Mathf.InverseLerp(0.77f, 0.83f, pebble));
+
+                        float crackedMask = Mathf.SmoothStep(0.40f, 0.68f,
+                            Mathf.PerlinNoise(gx * 0.23f + 61.1f, gz * 0.23f + 14.8f));
+                        if (crackedMask > 0.001f)
+                        {
+                            float ridgeA = Mathf.Abs(Mathf.PerlinNoise(gx * 2.7f + 3.2f, gz * 2.7f + 8.4f) * 2f - 1f);
+                            float ridgeB = Mathf.Abs(Mathf.PerlinNoise(gx * 5.4f + 17.1f, gz * 5.4f + 22.6f) * 2f - 1f);
+                            float crack = Mathf.SmoothStep(0.22f, 0.05f, Mathf.Min(ridgeA, ridgeB));
+                            Color crackedBase = finalColor * new Color(0.82f, 0.72f, 0.56f, 1f);
+                            Color crackColor = finalColor * new Color(0.32f, 0.26f, 0.18f, 1f);
+                            Color patchCol = Color.Lerp(crackedBase, crackColor, crack);
+                            finalColor = Color.Lerp(finalColor, patchCol, crackedMask);
+                        }
+                        finalColor.a = 1f;
+                    }
 
                     // C. Evaluasi Jalan dengan Kurva Halus & Anti-Aliasing (1.5 pixel)
                     float roadDist = roadDistances[px, py];
+                    if (areaId == goblinAreaId && roadDist <= roadRadiusPixels + 8f)
+                    {
+                        float dustAlpha = Mathf.InverseLerp(roadRadiusPixels + 8f, roadRadiusPixels + 0.5f, roadDist);
+                        Color dustColor = Color.Lerp(finalColor, cPath, 0.32f);
+                        finalColor = Color.Lerp(finalColor, dustColor, Mathf.SmoothStep(0f, 1f, dustAlpha) * 0.55f);
+                    }
                     if (roadDist <= roadRadiusPixels + 1.0f)
                     {
                         float roadAlpha = Mathf.SmoothStep(roadRadiusPixels + 0.75f, roadRadiusPixels - 0.75f, roadDist);
-                        finalColor = Color.Lerp(finalColor, cPath, roadAlpha);
+                        Color roadColor = areaId == goblinAreaId ? Color.Lerp(cPath, finalColor, 0.25f) : cPath;
+                        finalColor = Color.Lerp(finalColor, roadColor, roadAlpha);
                     }
 
                     pixels[py * texWidth + px] = finalColor;

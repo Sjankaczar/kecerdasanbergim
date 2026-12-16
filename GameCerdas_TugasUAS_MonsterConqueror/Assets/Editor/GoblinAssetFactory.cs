@@ -167,11 +167,13 @@ public static class GoblinAssetFactory
         config.treePrefabs = new[]
         {
             AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/Prefabs/Biomes/Goblin/Nature/20261208090933_7a5cd58c/ced942f938d7109ba9b21fba1669851c.obj"),
+                "Assets/Prefabs/Biomes/Goblin/Nature/Goblin Tree 3.prefab"),
             AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/Prefabs/Biomes/Goblin/Nature/20261208093704_f5b097ad/bd2a082eed35df8eb27cb060fdc001dd.obj")
+                "Assets/Prefabs/Biomes/Goblin/Nature/Goblin Tree 4.prefab"),
+            AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Prefabs/Biomes/Goblin/Nature/20261208090933_7a5cd58c/ced942f938d7109ba9b21fba1669851c.obj")
         };
-        config.treeScale = 3.6f;
+        config.treeScale = 3f;
 
         EditorUtility.SetDirty(config);
         AssetDatabase.SaveAssets();

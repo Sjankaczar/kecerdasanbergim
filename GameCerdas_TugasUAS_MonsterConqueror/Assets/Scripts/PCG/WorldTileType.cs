@@ -28,6 +28,17 @@ namespace MonsterConqueror.PCG
     }
 
     /// <summary>
+    /// Satu kawasan rumah goblin yang dipagari melingkar dan melingkupi beberapa rumah.
+    /// </summary>
+    [System.Serializable]
+    public class GoblinFenceCompound
+    {
+        public Vector2 center;
+        public float radiusTiles;
+        public List<Vector2Int> houseCells = new List<Vector2Int>();
+    }
+
+    /// <summary>
     /// Data satu posko penjagaan.
     /// </summary>
     [System.Serializable]
@@ -37,6 +48,7 @@ namespace MonsterConqueror.PCG
         public Vector2Int position;
         public List<Vector3> fencePositions = new List<Vector3>();
         public List<Quaternion> fenceRotations = new List<Quaternion>();
+        public Vector2 entranceDirection = Vector2.down;
     }
 
     /// <summary>
@@ -49,6 +61,33 @@ namespace MonsterConqueror.PCG
         public HashSet<Vector2Int> forestCells = new HashSet<Vector2Int>();
         public HashSet<Vector2Int> blockedForestSpawnCells = new HashSet<Vector2Int>();
         public HashSet<Vector2Int> pathCells = new HashSet<Vector2Int>();
+        public bool hasGoblinArena;
+        public Vector3 goblinArenaBossPosition;
+        public bool goblinArenaSitePlaced;
+        public Vector2Int goblinArenaCell;
+        public RectInt goblinArenaFootprintTiles;
+        public Vector2Int goblinArenaRampFootCell;
+        public bool goblinArenaRampFootSet;
+        public List<Vector2Int> goblinHouseCells = new List<Vector2Int>();
+        public float goblinHouseRadiusTiles = 2.3f;
+        public List<GoblinFenceCompound> goblinFenceCompounds = new List<GoblinFenceCompound>();
+
+        public bool IsInsideGoblinArenaFootprint(int x, int z) =>
+            goblinArenaSitePlaced && x >= goblinArenaFootprintTiles.xMin && x < goblinArenaFootprintTiles.xMax &&
+            z >= goblinArenaFootprintTiles.yMin && z < goblinArenaFootprintTiles.yMax;
+
+        public float DistanceToGoblinArenaFootprint(float x, float z)
+        {
+            if (!goblinArenaSitePlaced)
+                return float.MaxValue;
+            float minX = goblinArenaFootprintTiles.xMin;
+            float maxX = goblinArenaFootprintTiles.xMax - 1;
+            float minZ = goblinArenaFootprintTiles.yMin;
+            float maxZ = goblinArenaFootprintTiles.yMax - 1;
+            float dx = x < minX ? minX - x : x > maxX ? x - maxX : 0f;
+            float dz = z < minZ ? minZ - z : z > maxZ ? z - maxZ : 0f;
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
 
         /// <summary>
         /// Rangkaian garis tengah jalan kontinu (polylines) untuk evaluasi jarak kurva halus tanpa pixel kotak-kotak.
@@ -77,6 +116,46 @@ namespace MonsterConqueror.PCG
             }
 
             return false;
+        }
+
+        public float DistanceToNearestRoad(Vector2 point)
+        {
+            float bestSq = float.MaxValue;
+            for (int r = 0; r < roadPolylines.Count; r++)
+            {
+                List<Vector2> polyline = roadPolylines[r];
+                for (int i = 0; i < polyline.Count - 1; i++)
+                {
+                    float dSq = DistanceSqToSegment(point, polyline[i], polyline[i + 1]);
+                    if (dSq < bestSq) bestSq = dSq;
+                }
+            }
+            return bestSq == float.MaxValue ? float.MaxValue : Mathf.Sqrt(bestSq);
+        }
+
+        public Vector2 NearestRoadPoint(Vector2 point)
+        {
+            float bestSq = float.MaxValue;
+            Vector2 bestPoint = point;
+            for (int r = 0; r < roadPolylines.Count; r++)
+            {
+                List<Vector2> polyline = roadPolylines[r];
+                for (int i = 0; i < polyline.Count - 1; i++)
+                {
+                    Vector2 a = polyline[i];
+                    Vector2 ab = polyline[i + 1] - a;
+                    float lenSq = ab.sqrMagnitude;
+                    float t = lenSq < 0.0001f ? 0f : Mathf.Clamp01(Vector2.Dot(point - a, ab) / lenSq);
+                    Vector2 proj = a + ab * t;
+                    float dSq = (point - proj).sqrMagnitude;
+                    if (dSq < bestSq)
+                    {
+                        bestSq = dSq;
+                        bestPoint = proj;
+                    }
+                }
+            }
+            return bestPoint;
         }
 
         private static float DistanceSqToSegment(Vector2 p, Vector2 a, Vector2 b)

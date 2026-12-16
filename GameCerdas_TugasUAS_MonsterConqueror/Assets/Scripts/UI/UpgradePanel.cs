@@ -29,7 +29,14 @@ namespace MonsterConqueror.UI
         {
             "UI/Upgrade/IconBone", "UI/Upgrade/IconMeat", "UI/Upgrade/IconHide"
         };
+        // Jenis material: 0 = bone, 1 = meat, 2 = hide.
+        private const int BoneMaterial = 0, MeatMaterial = 1, HideMaterial = 2;
+        // Tiap atribut memakai satu jenis material saja supaya biayanya bervariasi.
         private static readonly int[] BaseCosts = { 3, 3, 4, 3, 4, 5 };
+        private static readonly int[] PrimaryMaterials =
+        {
+            BoneMaterial, MeatMaterial, MeatMaterial, HideMaterial, BoneMaterial, HideMaterial
+        };
         private static readonly Color Ink = new Color(.25f, .17f, .09f);
         private static readonly Color Green = new Color(.18f, .43f, .16f);
         private static readonly Color Red = new Color(.62f, .2f, .13f);
@@ -192,6 +199,10 @@ namespace MonsterConqueror.UI
             SetDesignRect(valueTexts[index].rectTransform, left + 110, top + (row == 1 ? 54 : 74), 216, 20);
 
             costTexts[index] = AddText(parent, Names[index] + "Cost", "BONE  3", 12, Ink, TextAnchor.MiddleLeft);
+            // Angka biaya bisa membesar di level tinggi; kecilkan otomatis bila terlalu panjang.
+            costTexts[index].resizeTextForBestFit = true;
+            costTexts[index].resizeTextMinSize = 8;
+            costTexts[index].resizeTextMaxSize = 12;
             SetDesignRect(costTexts[index].rectTransform, left + 20, top + (row == 1 ? 97 : 120), 158, 18);
             cardTexts[index] = AddText(parent, Names[index] + "Availability", "[AFFORDABLE]", 10, Green, TextAnchor.MiddleLeft);
             SetDesignRect(cardTexts[index].rectTransform, left + 20, top + (row == 1 ? 115 : 138), 158, 14);
@@ -259,15 +270,14 @@ namespace MonsterConqueror.UI
             {
                 PlayerAttribute attribute = Attributes[i];
                 int level = stats.GetUpgradeLevel(attribute);
-                int cost = GetCost(i, level);
                 float current = stats.GetAttributeValue(attribute);
                 float next = current + stats.GetUpgradeIncrease(attribute);
                 bool capped = !stats.CanUpgrade(attribute);
-                bool affordable = !capped && progress.BoneMaterials >= cost;
+                bool affordable = !capped && CanAfford(i, level);
                 string unit = stats.GetAttributeUnit(attribute);
                 levelTexts[i].text = capped ? $"LV. {level}  MAX" : $"LV. {level}  →  LV. {level + 1}";
                 valueTexts[i].text = $"{Format(current)} {unit}  →  {Format(next)} {unit}";
-                costTexts[i].text = capped ? "MAX LEVEL" : $"BONE  {cost:N0}";
+                costTexts[i].text = capped ? "MAX LEVEL" : CostLabel(i, level);
                 cardTexts[i].text = capped ? "[MAX LEVEL]" : affordable ? "[AFFORDABLE]" : "[NOT ENOUGH]";
                 cardTexts[i].color = affordable ? Green : Red;
                 upgradeButtons[i].interactable = affordable;
@@ -278,10 +288,10 @@ namespace MonsterConqueror.UI
 
         private void UpgradeOne(int index)
         {
-            int cost = GetCost(index, stats.GetUpgradeLevel(Attributes[index]));
-            if (stats.GetUpgradeLevel(Attributes[index]) >= 99 || progress.BoneMaterials < cost) return;
+            int level = stats.GetUpgradeLevel(Attributes[index]);
+            if (level >= 99 || !CanAfford(index, level)) return;
             if (!stats.ApplyUpgrade(Attributes[index])) return;
-            progress.AddBoneMaterials(-cost);
+            PayCost(index, level);
             Refresh();
         }
 
@@ -291,6 +301,29 @@ namespace MonsterConqueror.UI
         }
 
         private static int GetCost(int index, int level) => BaseCosts[index] + Mathf.Max(0, level - 1) * 2;
+
+        private static string MaterialLabel(int material) =>
+            material == BoneMaterial ? "BONE" : material == MeatMaterial ? "MEAT" : "HIDE";
+
+        private static string CostLabel(int index, int level) =>
+            $"{MaterialLabel(PrimaryMaterials[index])}  {GetCost(index, level):N0}";
+
+        private int GetMaterialCount(int material) =>
+            material == BoneMaterial ? progress.BoneMaterials :
+            material == MeatMaterial ? progress.MeatMaterials : progress.HideMaterials;
+
+        private void AddMaterial(int material, int amount)
+        {
+            if (material == BoneMaterial) progress.AddBoneMaterials(amount);
+            else if (material == MeatMaterial) progress.AddMeatMaterials(amount);
+            else progress.AddHideMaterials(amount);
+        }
+
+        private bool CanAfford(int index, int level) =>
+            GetMaterialCount(PrimaryMaterials[index]) >= GetCost(index, level);
+
+        private void PayCost(int index, int level) =>
+            AddMaterial(PrimaryMaterials[index], -GetCost(index, level));
         private static string Format(float value) => value.ToString(value % 1f == 0f ? "0" : "0.##");
 
         private static Text AddText(Transform parent, string name, string value, int size, Color color,

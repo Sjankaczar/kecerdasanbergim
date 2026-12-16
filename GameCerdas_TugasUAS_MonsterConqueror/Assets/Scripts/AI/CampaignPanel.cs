@@ -16,12 +16,18 @@ namespace MonsterConqueror.AI
         Texture2D companyCardNormal;
         Texture2D companyCardSelected;
         Texture2D[] companyBossArt = new Texture2D[3];
-        GUIStyle companyTitle, companyCaption;
+        Texture2D recruitPromptTexture;
+        Texture2D keycapTexture;
+        GUIStyle companyTitle, companyCaption, companyHeading;
+        GUIStyle recruitKeyStyle, recruitLabelStyle;
+        GUIStyle developerTitle, developerRowLabel, developerToolbar;
         void Start()
         {
             game = GetComponent<Campaign>();
             data = game.Progress;
             panelTexture = Resources.Load<Texture2D>("UI/CompanionPanel");
+            recruitPromptTexture = Resources.Load<Texture2D>("UI/TombolInteract");
+            keycapTexture = CreateKeycapTexture();
             companyCardNormal = Resources.Load<Texture2D>("UI/CompanyCards/CardNormal");
             companyCardSelected = Resources.Load<Texture2D>("UI/CompanyCards/CardSelected");
             string[] portraitNames = { "BossLoveBomb", "BossGoblin", "BossFungi" };
@@ -35,6 +41,7 @@ namespace MonsterConqueror.AI
         void OnDestroy()
         {
             if (input) input.CommandMenuRequested -= Roster;
+            if (keycapTexture) Destroy(keycapTexture);
             Open = false;
         }
         void Roster() => Toggle(false);
@@ -99,21 +106,111 @@ namespace MonsterConqueror.AI
             GUI.Label(new Rect(x, y+9*scale, width, 24*scale), "HIDDEN ACHIEVEMENT UNLOCKED", achievementCaption);
             GUI.Label(new Rect(x, y+30*scale, width, 46*scale), "Monster Conqueror", achievementTitle);
         }
+        void DrawRecruitPrompt(string prompt)
+        {
+            if (recruitKeyStyle == null)
+            {
+                recruitKeyStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
+                };
+                recruitLabelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold,
+                    clipping = TextClipping.Clip
+                };
+            }
+            float screenScale = Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), .65f, 1.5f);
+            float width = 760f * .7f * screenScale;
+            float height = width * 416f / 2200f;
+            float x = (Screen.width - width) * .5f;
+            float y = Screen.height - height - 48f * screenScale;
+            Rect banner = new Rect(x, y, width, height);
+            if (recruitPromptTexture)
+                GUI.DrawTexture(banner, recruitPromptTexture, ScaleMode.StretchToFill, true);
+            else
+                GUI.Box(banner, GUIContent.none);
+
+            string label = prompt.StartsWith("[E] ") ? prompt.Substring(4) : prompt;
+            label = label.ToUpperInvariant();
+            float keySize = height * .34f;
+            Rect keyRect = new Rect(x + width * .128f, y + (height - keySize) * .5f + 8f, keySize, keySize);
+            if (keycapTexture)
+                GUI.DrawTexture(keyRect, keycapTexture, ScaleMode.StretchToFill, true);
+            else
+                GUI.Box(keyRect, GUIContent.none);
+            recruitKeyStyle.fontSize = Mathf.RoundToInt(keySize * .64f);
+            SetTextColorForAllStates(recruitKeyStyle, new Color(.27f, .20f, .115f));
+            GUI.Label(keyRect, "E", recruitKeyStyle);
+
+            float labelWidth = width * .69f;
+            Rect labelRect = new Rect(x + width * .21f, y + height * .23f + 8f, labelWidth, height * .54f);
+            int fontSize = Mathf.RoundToInt(height * .225f);
+            recruitLabelStyle.fontSize = fontSize;
+            SetTextColorForAllStates(recruitLabelStyle, new Color(.29f, .22f, .13f));
+            while (fontSize > 10 && recruitLabelStyle.CalcSize(new GUIContent(label)).x > labelWidth)
+            {
+                fontSize--;
+                recruitLabelStyle.fontSize = fontSize;
+            }
+            GUI.Label(labelRect, label, recruitLabelStyle);
+        }
+        static Texture2D CreateKeycapTexture()
+        {
+            const int size = 96;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "InteractKeycap",
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            Color fill = new Color32(0xF1, 0xE4, 0xC7, 0xFF);
+            Color edge = new Color32(0x7A, 0x5F, 0x38, 0xFF);
+            float half = size * .5f;
+            float extent = half - 2f;
+            float radius = size * .18f;
+            float border = size * .065f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float qx = Mathf.Abs(x + .5f - half) - (extent - radius);
+                    float qy = Mathf.Abs(y + .5f - half) - (extent - radius);
+                    float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) +
+                        Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+                    float distance = outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+                    if (distance >= .5f) { texture.SetPixel(x, y, Color.clear); continue; }
+                    Color color = distance > -border ? edge : fill;
+                    color.a = Mathf.Clamp01(.5f - distance);
+                    texture.SetPixel(x, y, color);
+                }
+            }
+            texture.Apply();
+            return texture;
+        }
         void OnGUI()
         {
             if (!data || Time.timeScale == 0) return;
             var ally = game.Ally;
-            string prompt = data.GetComponent<PlayerInteractionController>().CurrentTarget?.InteractionPrompt;
+            var target = data.GetComponent<PlayerInteractionController>().CurrentTarget;
+            string prompt = target?.InteractionPrompt;
+            bool recruitPrompt = target is BossEncounter boss && boss.Defeated && !string.IsNullOrEmpty(prompt);
+            if (recruitPrompt)
+                DrawRecruitPrompt(prompt);
             if (data.Completed && !Open && Time.time < game.NoticeUntil + 3) DrawAchievement();
             string status = data.Completed ? "Monster Conqueror   /   Fungi recruited" :
-                !string.IsNullOrEmpty(prompt) ? prompt : Time.time < game.NoticeUntil ? game.Notice :
-                !data.IsZoneUnlocked(1) ? "Defeat the Love Bomb Queen" :
-                !data.IsZoneUnlocked(2) ? "Defeat the Goblin Boss" : "Recruit the Fungi Boss";
+                !string.IsNullOrEmpty(prompt) && !recruitPrompt ? prompt :
+                Time.time < game.NoticeUntil ? game.Notice :
+                recruitPrompt ? "" :
+                !data.IsZoneUnlocked(DeveloperProgressState.SecondArea) ? "Defeat the Goblin Boss" :
+                !data.IsZoneUnlocked(DeveloperProgressState.FinalArea) ? "Defeat the Love Bomb Queen" : "Recruit the Fungi Boss";
             if (!Open)
             {
-                GUI.Box(new Rect(Screen.width/2f-190, Screen.height-74,380,58),
-                    status + (data.Completed ? "\n[Q] Roster" : "\n[Q] Roster    [F3] Developer") +
-                    (ally ? $"\n{Campaign.Names[ally.Area]}    {ally.Health.CurrentHealth} HP    {ally.Command} / {ally.Action}" : ""));
+                string body = string.IsNullOrEmpty(status) ? "" : status + "\n";
+                body += (data.Completed ? "[Q] Roster" : "[Q] Roster    [F3] Developer") +
+                    (ally ? $"\n{Campaign.Names[ally.Area]}    {ally.Health.CurrentHealth} HP    {ally.Command} / {ally.Action}" : "");
+                GUI.Box(new Rect(Screen.width/2f-190, Screen.height-74,380,58), body);
                 return;
             }
 
@@ -139,7 +236,8 @@ namespace MonsterConqueror.AI
                 panelRect.y + panelHeight * 0.22f, width, height);
             GUILayout.BeginArea(contentRect, GUIStyle.none);
             scroll = GUILayout.BeginScrollView(scroll);
-            GUILayout.Label(developer ? "DEVELOPER   /   SESSION" : "COMPANIONS   /   ACTIVE ROSTER");
+            EnsureDeveloperStyles();
+            GUILayout.Label("DEVELOPER   /   SESSION", developerTitle);
             if (developer && !data.Completed) Developer();
             else
             {
@@ -180,15 +278,19 @@ namespace MonsterConqueror.AI
                     wordWrap = true
                 };
                 companyCaption = new GUIStyle(companyTitle);
+                companyHeading = new GUIStyle(companyTitle);
             }
             float scale = cardWidth / 220f;
             companyTitle.fontSize = Mathf.RoundToInt(16f * scale);
             SetTextColorForAllStates(companyTitle, new Color(.22f, .15f, .09f));
+            // Judul panel dibuat lebih besar dan sedikit lebih turun agar pas di tengah pita atas.
+            companyHeading.fontSize = Mathf.RoundToInt(21f * scale);
+            SetTextColorForAllStates(companyHeading, new Color(.22f, .15f, .09f));
             companyCaption.fontSize = Mathf.RoundToInt(11f * scale);
             SetTextColorForAllStates(companyCaption, new Color(.35f, .27f, .17f));
             GUI.Label(new Rect(panelRect.center.x - panelRect.width * .22f,
-                panelRect.y + panelRect.height * .095f, panelRect.width * .44f,
-                panelRect.height * .07f), "COMPANIONS", companyTitle);
+                panelRect.y + panelRect.height * .100f, panelRect.width * .44f,
+                panelRect.height * .08f), "COMPANIONS", companyHeading);
             int[] cardAreas = { 1, 0, 2 };
             for (int i = 0; i < 3; i++)
             {
@@ -251,16 +353,35 @@ namespace MonsterConqueror.AI
             style.onActive.textColor = color;
             style.onFocused.textColor = color;
         }
-        static void Row(string label, float value, float step, System.Action<float> change)
+        void EnsureDeveloperStyles()
+        {
+            if (developerTitle != null) return;
+            developerTitle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = 16
+            };
+            SetTextColorForAllStates(developerTitle, new Color(.22f, .15f, .09f));
+            developerRowLabel = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = 14
+            };
+            SetTextColorForAllStates(developerRowLabel, new Color(.25f, .17f, .10f));
+            developerToolbar = new GUIStyle(GUI.skin.button)
+            {
+                alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 14
+            };
+        }
+        void Row(string label, float value, float step, System.Action<float> change)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{label}     {value:0.##}", GUILayout.Width(220));
+            GUILayout.Label($"{label}     {value:0.##}", developerRowLabel, GUILayout.Width(220));
             if (Button("-")) change(value - step);
             if (Button("+")) change(value + step);
             GUILayout.EndHorizontal();
         }
         void Developer()
         {
+            EnsureDeveloperStyles();
             var xp = data.GetComponent<PlayerExperience>();
             var stats = data.GetComponent<PlayerRuntimeStats>();
             Row("Level",xp.Level,1,v => xp.SetProgress((int)v,xp.CurrentExperience));
@@ -272,14 +393,17 @@ namespace MonsterConqueror.AI
             string[] labels = { "Max HP", "Attack", "Defense", "Move speed", "Attack speed", "Stamina" };
             float[] steps = { 25, 5, 1, .5f, .1f, 10 };
             for (int i=0;i<values.Length;i++)
-                Row(labels[i], values[i], steps[i], v =>
+            {
+                int index = i;
+                Row(labels[index], values[index], steps[index], v =>
                 {
-                    values[i] = v;
+                    values[index] = v;
                     stats.SetAttributes((int)values[0], (int)values[1], (int)values[2], values[3], values[4], values[5]);
                 });
-            area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" });
+            }
+            area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" }, developerToolbar, GUILayout.Height(28));
             Row("Threat / 45",data.GetThreat(area),5,v => data.AdjustThreat(area,(int)v-data.GetThreat(area)));
-            if (area > 0 && Button(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
+            if (area != DeveloperProgressState.StartArea && Button(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
             {
                 data.SetZoneUnlocked(area,!data.IsZoneUnlocked(area));
                 game.Refresh();
