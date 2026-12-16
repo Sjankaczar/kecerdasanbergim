@@ -335,7 +335,8 @@ namespace MonsterConqueror.PCG
 
             Vector3 along = pbBottom - paBottom;
             along.y = 0f;
-            Vector3 side = Vector3.Cross(Vector3.up, along).normalized * (ColliderThickness * 0.5f);
+            // Orient the box faces outward so controllers hit the entry face on either side.
+            Vector3 side = Vector3.Cross(along, Vector3.up).normalized * (ColliderThickness * 0.5f);
 
             int start = vertices.Count;
 

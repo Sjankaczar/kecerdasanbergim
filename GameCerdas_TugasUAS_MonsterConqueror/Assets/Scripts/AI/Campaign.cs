@@ -28,12 +28,33 @@ namespace MonsterConqueror.AI
         {
             Progress = player.GetComponent<DeveloperProgressState>();
             Progress.ResetWorld();
+            playerController = player.GetComponent<CharacterController>();
+            lastAllowedPosition = player.transform.position;
             world = parent;
             if (!player.GetComponent<GameSounds>()) player.AddComponent<GameSounds>();
             gameObject.AddComponent<CampaignPanel>();
             itemNotifications = GetComponent<ItemNotificationUI>();
             if (!itemNotifications) itemNotifications = gameObject.AddComponent<ItemNotificationUI>();
             Refresh();
+        }
+
+        private CharacterController playerController;
+        private Vector3 lastAllowedPosition;
+
+        // Check the final position after both normal movement and dodge.
+        private void LateUpdate()
+        {
+            if (!playerController || !playerController.enabled || AreaAt == null) return;
+            var player = playerController.transform;
+            if (Progress.IsZoneUnlocked(AreaAt(player.position)))
+            {
+                lastAllowedPosition = player.position;
+                return;
+            }
+
+            playerController.enabled = false;
+            player.position = lastAllowedPosition;
+            playerController.enabled = true;
         }
 
         public void RegisterBoss(int area, EnemyCombatAI enemy, GameObject model)
