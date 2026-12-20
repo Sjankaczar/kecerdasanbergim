@@ -23,11 +23,15 @@ namespace MonsterConqueror.AI
         public string Notice { get; private set; }
         public float NoticeUntil { get; private set; }
         private ItemNotificationUI itemNotifications;
+        private CombatantHealth playerHealth;
 
         public void Begin(GameObject player, Transform parent)
         {
             Progress = player.GetComponent<DeveloperProgressState>();
             Progress.ResetWorld();
+            if (playerHealth != null) playerHealth.Died -= OnPlayerDied;
+            playerHealth = player.GetComponent<CombatantHealth>();
+            if (playerHealth != null) playerHealth.Died += OnPlayerDied;
             playerController = player.GetComponent<CharacterController>();
             lastAllowedPosition = player.transform.position;
             world = parent;
@@ -40,6 +44,24 @@ namespace MonsterConqueror.AI
 
         private CharacterController playerController;
         private Vector3 lastAllowedPosition;
+
+        private void OnDestroy()
+        {
+            if (playerHealth != null) playerHealth.Died -= OnPlayerDied;
+        }
+
+        private void OnPlayerDied(CombatantHealth _)
+        {
+            if (Progress && AreaAt != null) Progress.RecordCombatResult(AreaAt(playerHealth.transform.position), true);
+        }
+
+        private void RecordNearbyWin(int area, Vector3 enemyPosition)
+        {
+            if (!Progress || !playerHealth || playerHealth.IsDead || AreaAt == null) return;
+            if (AreaAt(playerHealth.transform.position) != area) return;
+            if ((playerHealth.transform.position - enemyPosition).sqrMagnitude > 14f * 14f) return;
+            Progress.RecordCombatResult(area, false, (float)playerHealth.CurrentHealth / playerHealth.MaxHealth);
+        }
 
         // Check the final position after both normal movement and dodge.
         private void LateUpdate()
@@ -63,7 +85,11 @@ namespace MonsterConqueror.AI
             Bosses[area] = enemy.gameObject.AddComponent<BossEncounter>();
             Bosses[area].Init(this, area);
             var health = enemy.GetComponent<CombatantHealth>();
-            if (health != null) health.Died += _ => RollMaterialDrops();
+            if (health != null) health.Died += _ =>
+            {
+                RollMaterialDrops();
+                RecordNearbyWin(area, enemy.transform.position);
+            };
         }
 
         public void RegisterMember(Transform group, int area, EnemyCombatAI enemy, Action recreate)
@@ -74,8 +100,8 @@ namespace MonsterConqueror.AI
             enemy.GetComponent<CombatantHealth>().Died += _ =>
             {
                 if (!Progress || Progress.Completed) return;
-                Progress.AdjustThreat(area, 1);
                 RollMaterialDrops();
+                RecordNearbyWin(area, enemy.transform.position);
                 MeatPickup.Spawn(transform, enemy.transform.position);
                 if (members.Count == 0) return;
                 foreach (var other in group.GetComponentsInChildren<EnemyCombatAI>(true))
@@ -119,20 +145,17 @@ namespace MonsterConqueror.AI
         public void Defeat(int area)
         {
             Progress.SetBossDefeated(area, true);
-            Progress.AdjustThreat(area, 5);
             // Urutan progresi: Goblin -> Love Bomb -> Fungi.
             // Goblin Boss kalah: barrier Goblin <-> Love Bomb hilang (area Love Bomb terbuka).
             // Love Bomb Queen kalah: area Fungi terbuka sehingga semua barrier hilang.
             if (area == DeveloperProgressState.StartArea)
             {
                 Progress.SetZoneUnlocked(DeveloperProgressState.SecondArea, true);
-                Progress.AdjustThreat(DeveloperProgressState.SecondArea, 5);
                 Notify("Love Bomb area unlocked");
             }
             else if (area == DeveloperProgressState.SecondArea)
             {
                 Progress.SetZoneUnlocked(DeveloperProgressState.FinalArea, true);
-                Progress.AdjustThreat(DeveloperProgressState.FinalArea, 5);
                 Notify("Fungi area unlocked");
             }
             Refresh();

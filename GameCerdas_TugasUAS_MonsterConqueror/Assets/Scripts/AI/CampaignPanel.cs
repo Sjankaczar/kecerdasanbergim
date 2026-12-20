@@ -452,7 +452,7 @@ namespace MonsterConqueror.AI
                 });
             }
             area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" }, developerToolbar, GUILayout.Height(developerRowHeight));
-            Row("Threat / 45",data.GetThreat(area),5,v => data.AdjustThreat(area,(int)v-data.GetThreat(area)));
+            Row("DDA tier (-1..1)",data.GetDifficultyTier(area),1,v => data.SetDifficultyTier(area,(int)v));
             if (area != DeveloperProgressState.StartArea && DeveloperButton(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
             {
                 data.SetZoneUnlocked(area,!data.IsZoneUnlocked(area));

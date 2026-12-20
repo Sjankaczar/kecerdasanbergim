@@ -11,7 +11,6 @@ namespace MonsterConqueror.AI
         private const int QueenHp = 260, QueenArmor = 2, QueenDamage = 13;
         // Level tetap tiap boss per area: Love Bomb 20, Goblin 10, Fungi 30.
         private static readonly int[] BossLevels = { 20, 10, 30 };
-        private const int EnemyHealthPerLevel = 8;
         private const float CharacterVisualScale = 0.5f;
         private static Material sharedEnemyMaterial;
 
@@ -447,7 +446,7 @@ namespace MonsterConqueror.AI
             int area = parent.name.StartsWith("Love_Bomb") ? 0 : parent.name == "Fungal_Enemies" ? 2 : 1;
             bool boss = name.StartsWith("Love_Bomb_Queen") || name.StartsWith("GoblinBoss") || name.StartsWith("Fungi_Boss");
             int level = boss ? BossLevels[Mathf.Clamp(area, 0, BossLevels.Length - 1)]
-                : !campaign.Progress ? 1 : 1 + campaign.Progress.GetThreat(area) / 5;
+                : ResolveArchetypeLevel(area, name, prefab, height);
             GameObject enemy = new GameObject(name);
             enemy.transform.SetParent(parent, false);
             enemy.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
@@ -503,11 +502,10 @@ namespace MonsterConqueror.AI
                 resolvedDefense = BossDefense(level);
                 attackDamage = BossDamage(level);
             }
-            else
-            {
-                resolvedHealth += (level - 1) * EnemyHealthPerLevel;
-                attackDamage += level - 1;
-            }
+            float difficultyMultiplier = campaign && campaign.Progress
+                ? campaign.Progress.GetDifficultyMultiplier(area) : 1f;
+            resolvedHealth = Mathf.Max(1, Mathf.RoundToInt(resolvedHealth * difficultyMultiplier));
+            attackDamage = Mathf.Max(1, Mathf.RoundToInt(attackDamage * difficultyMultiplier));
 
             health.Configure(resolvedHealth, resolvedDefense);
             enemy.AddComponent<MonsterConqueror.UI.EnemyHealthBar>().Configure(height);
@@ -542,6 +540,18 @@ namespace MonsterConqueror.AI
                         prefab, height, ground, configuredHealth, configuredDefense, baseDamage,
                         configuredCooldown, configuredReward, patrolSpeed, chaseSpeed));
             }
+        }
+
+        private static int ResolveArchetypeLevel(int area, string enemyName, GameObject prefab, float height)
+        {
+            string type = (enemyName + " " + (prefab ? prefab.name : string.Empty)).ToLowerInvariant();
+            // Area progression floors: Goblin small starts at 1, Love Bomb at 10,
+            // and Fungi at 20. Variants within an area step up from that floor.
+            int areaFloor = area == DeveloperProgressState.StartArea ? 1
+                : area == DeveloperProgressState.SecondArea ? 10 : 20;
+            int variantOffset = type.Contains("guardian") || type.Contains("elite") ? 7
+                : type.Contains("medium") || height >= 1.35f ? 4 : 0;
+            return areaFloor + variantOffset;
         }
 
         public static Bounds GetVisualBounds(GameObject visual)
