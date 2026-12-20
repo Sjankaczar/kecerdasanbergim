@@ -1,0 +1,23 @@
+MONSTER CONQUEROR  |  Q-Learning
+Training simulasi  |  seed 412  |  30.000 episode
+Aksi terbaik sementara untuk state 0-7
+0 = Attack    1 = Parry    2 = Dodge
+
+Episode   100    [0, 0, 2, 1, 0, 0, 2, 0]
+Episode  1000    [0, 0, 2, 1, 0, 0, 2, 1]
+Episode  5000    [0, 0, 2, 1, 0, 0, 2, 1]
+Episode 10000    [0, 0, 2, 1, 0, 0, 2, 1]
+Episode 20000    [0, 0, 2, 1, 0, 0, 2, 1]
+Episode 30000    [0, 0, 2, 1, 0, 0, 2, 1]
+
+Policy dan Q-table cocok dengan CompanionPolicy.json
+
+Evaluasi simulasi  |  5.000 duel per strategi
+Strategi        Menang     Rerata HP akhir    Rerata tick
+Attack saja     95,18%          82,69             9,40
+Q-Learning     100,00%         137,56            13,12
+
+Output asli train_companion.py
+[0, 0, 2, 1, 0, 0, 2, 1]
+attack win rate, mean HP, mean ticks [0.9518, 82.685, 9.4038]
+learned win rate, mean HP, mean ticks [1.0, 137.5614, 13.116]
