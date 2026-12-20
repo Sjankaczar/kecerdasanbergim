@@ -25,13 +25,62 @@ namespace MonsterConqueror.AI
         private float stuckTimer;
         private Vector3 lastPosition;
         private Vector3 lastSeenPosition;
+        private int areaId = -1;
+        private System.Func<Vector3, int> areaAt;
+        private Vector3 lastInsidePosition;
 
-        public void Configure(Vector3 center, float radius, float patrol = 1.8f, float chase = 2f)
+        public void Configure(Vector3 center, float radius, float patrol = 1.8f, float chase = 2f,
+            int area = -1, System.Func<Vector3, int> areaLookup = null)
         {
             packCenter = center;
             roamRadius = Mathf.Max(1f, radius);
             patrolSpeed = Mathf.Max(0.1f, patrol);
             chaseSpeed = Mathf.Max(0.1f, chase);
+            areaId = area;
+            areaAt = areaLookup;
+        }
+
+        /// <summary>True bila posisi masih berada di wilayah asal enemy.</summary>
+        private bool InsideArea(Vector3 position)
+        {
+            return areaId < 0 || areaAt == null || areaAt(position) == areaId;
+        }
+
+        private bool PathStaysInsideArea(NavMeshPath path)
+        {
+            foreach (Vector3 corner in path.corners)
+                if (!InsideArea(corner)) return false;
+            return true;
+        }
+
+        // Jaga agar enemy tidak pernah benar-benar menginjak wilayah area lain,
+        // termasuk saat mengejar pemain atau terdorong oleh agent lain.
+        private void KeepInsideArea()
+        {
+            if (areaId < 0 || areaAt == null || agent == null || !agent.isOnNavMesh)
+                return;
+
+            if (InsideArea(transform.position))
+            {
+                lastInsidePosition = transform.position;
+                return;
+            }
+
+            Vector3 safePoint = lastInsidePosition;
+            if (!NavMesh.SamplePosition(safePoint, out NavMeshHit hit, 2f, agent.areaMask) ||
+                !InsideArea(hit.position))
+            {
+                if (!NavMesh.SamplePosition(packCenter, out hit, roamRadius * 2f, agent.areaMask))
+                    return;
+                safePoint = hit.position;
+            }
+            else safePoint = hit.position;
+
+            agent.Warp(safePoint);
+            agent.ResetPath();
+            lastInsidePosition = safePoint;
+            if (CurrentState == State.Patrol) PickPatrolDestination();
+            else ChangeState(State.Patrol);
         }
 
         private void Awake()
@@ -52,6 +101,7 @@ namespace MonsterConqueror.AI
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
             agent.avoidancePriority = Random.Range(20, 80);
             lastPosition = transform.position;
+            lastInsidePosition = transform.position;
             EnterPatrol();
         }
 
@@ -62,12 +112,22 @@ namespace MonsterConqueror.AI
 
             var boss = GetComponent<BossEncounter>();
             if (boss && boss.State != BossEncounter.Phase.Hunting) return;
+            KeepInsideArea();
             // Transisi prioritas: terlihat -> Chase; target hilang -> Search.
+            // Target di wilayah lain tidak boleh memancing enemy keluar areanya.
             if (perception != null && perception.CanSeeTarget)
             {
-                lastSeenPosition = perception.Target.position;
-                if (CurrentState != State.Chase)
-                    ChangeState(State.Chase);
+                Vector3 seen = perception.Target.position;
+                if (InsideArea(seen))
+                {
+                    lastSeenPosition = seen;
+                    if (CurrentState != State.Chase)
+                        ChangeState(State.Chase);
+                }
+                else if (CurrentState == State.Chase)
+                {
+                    ChangeState(State.Search);
+                }
             }
             else if (CurrentState == State.Chase)
             {
@@ -92,6 +152,10 @@ namespace MonsterConqueror.AI
         {
             if (CurrentState == next)
                 return;
+
+            // Jangan mengejar titik terakhir yang ternyata berada di area lain.
+            if (next == State.Search && !InsideArea(lastSeenPosition))
+                next = State.Patrol;
 
             CurrentState = next;
             switch (next)
@@ -130,15 +194,26 @@ namespace MonsterConqueror.AI
 
         private void UpdateChase()
         {
-            if (perception != null && perception.Target != null)
+            if (perception == null || perception.Target == null)
+                return;
+
+            Vector3 seen = perception.Target.position;
+            if (!InsideArea(seen))
             {
-                lastSeenPosition = perception.Target.position;
-                agent.SetDestination(lastSeenPosition);
+                ChangeState(State.Search);
+                return;
             }
+            lastSeenPosition = seen;
+            agent.SetDestination(lastSeenPosition);
         }
 
         private void UpdateSearch()
         {
+            if (!InsideArea(lastSeenPosition))
+            {
+                ChangeState(State.Patrol);
+                return;
+            }
             searchTimer -= Time.deltaTime;
             if (Arrived() || searchTimer <= 0f)
                 ChangeState(State.Patrol);
@@ -153,8 +228,12 @@ namespace MonsterConqueror.AI
                 if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, roamRadius, agent.areaMask))
                     continue;
 
+                if (!InsideArea(hit.position))
+                    continue;
+
                 NavMeshPath path = new NavMeshPath();
-                if (agent.CalculatePath(hit.position, path) && path.status == NavMeshPathStatus.PathComplete)
+                if (agent.CalculatePath(hit.position, path) && path.status == NavMeshPathStatus.PathComplete &&
+                    PathStaysInsideArea(path))
                 {
                     agent.SetDestination(hit.position);
                     stuckTimer = 0f;

@@ -127,12 +127,14 @@ namespace MonsterConqueror.UI
             RectTransform logoRect = logo.rectTransform;
             logoRect.anchorMin = logoRect.anchorMax = new Vector2(0.5f, 1f);
             logoRect.pivot = new Vector2(0.5f, 1f);
-            logoRect.anchoredPosition = new Vector2(0f, -26f);
-            logoRect.sizeDelta = new Vector2(760f, 407f);
+            logoRect.anchoredPosition = new Vector2(0f, -10f);
+            logoRect.sizeDelta = new Vector2(680f, 364f);
             logo.raycastTarget = false;
 
+            // Panel diperbesar agar keempat tombol punya jarak nyaman dari bingkai.
+            // Logo sedikit dikecilkan supaya panel tetap muat tanpa menabrak bagian bawah layar.
             Image panel = CreateImage("MenuPanel", overlay.transform, panelSprite);
-            SetCenteredRect(panel.rectTransform, new Vector2(0f, -206f), new Vector2(530f, 610f));
+            SetCenteredRect(panel.rectTransform, new Vector2(0f, -186f), new Vector2(591f, 680f));
             panel.raycastTarget = false;
 
             mainButtons = new GameObject("MainButtons", typeof(RectTransform));

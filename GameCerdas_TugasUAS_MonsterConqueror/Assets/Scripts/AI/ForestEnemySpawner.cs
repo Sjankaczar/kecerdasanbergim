@@ -523,7 +523,8 @@ namespace MonsterConqueror.AI
             EnemyPerception perception = enemy.AddComponent<EnemyPerception>();
             perception.Configure(perceptionRange, perceptionAngle);
             ForestEnemyFSM fsm = enemy.AddComponent<ForestEnemyFSM>();
-            fsm.Configure(center, roamRadius, patrolSpeed, chaseSpeed);
+            // Enemy hanya boleh berpatroli dan mengejar target di wilayah areanya sendiri.
+            fsm.Configure(center, roamRadius, patrolSpeed, chaseSpeed, area, campaign.AreaAt);
             var combat = enemy.GetComponent<EnemyCombatAI>();
             combat.BindVisual(visual.transform);
             combat.Campaign = campaign;

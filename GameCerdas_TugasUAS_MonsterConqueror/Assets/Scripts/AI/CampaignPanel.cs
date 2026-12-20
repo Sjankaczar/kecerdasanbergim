@@ -18,9 +18,10 @@ namespace MonsterConqueror.AI
         Texture2D[] companyBossArt = new Texture2D[3];
         Texture2D recruitPromptTexture;
         Texture2D keycapTexture;
-        GUIStyle companyTitle, companyCaption, companyHeading;
+        GUIStyle companyTitle, companyCaption, companyHeading, companionButton;
         GUIStyle recruitKeyStyle, recruitLabelStyle;
-        GUIStyle developerTitle, developerRowLabel, developerToolbar;
+        GUIStyle developerTitle, developerRowLabel, developerToolbar, developerButton;
+        float developerScale = 1f, developerRowHeight, developerLabelWidth;
         void Start()
         {
             game = GetComponent<Campaign>();
@@ -225,26 +226,35 @@ namespace MonsterConqueror.AI
                 panelWidth, panelHeight);
             if (panelTexture) GUI.DrawTexture(panelRect, panelTexture, ScaleMode.StretchToFill, true);
 
-            float height = Mathf.Min(panelHeight * 0.68f, developer ? 580f : 340f);
-            float width = Mathf.Min(panelWidth * 0.58f, 620f);
             if (!developer)
             {
                 DrawCompanyCards(panelRect, ally);
                 return;
             }
-            Rect contentRect = new Rect((Screen.width-width)/2f,
-                panelRect.y + panelHeight * 0.22f, width, height);
+
+            // Panel developer memanfaatkan ruang panel yang luas dengan teks dan tombol lebih besar.
+            float uiScale = Mathf.Clamp(panelHeight / 1282f, .7f, 1.3f);
+            developerScale = uiScale;
+            developerRowHeight = Mathf.Round(42f * uiScale);
+            developerLabelWidth = Mathf.Round(340f * uiScale);
+            float width = Mathf.Min(panelWidth * 0.58f, 1180f);
+            float top = panelRect.y + panelHeight * 0.18f;
+            float height = Mathf.Min(panelHeight * 0.70f,
+                Mathf.Max(240f, Screen.height - top - 32f));
+            Rect contentRect = new Rect((Screen.width-width)/2f, top, width, height);
             GUILayout.BeginArea(contentRect, GUIStyle.none);
             scroll = GUILayout.BeginScrollView(scroll);
-            EnsureDeveloperStyles();
-            GUILayout.Label("DEVELOPER   /   SESSION", developerTitle);
+            EnsureDeveloperStyles(uiScale);
+            GUILayout.Label("DEVELOPER   /   SESSION", developerTitle,
+                GUILayout.Height(developerRowHeight * 1.15f));
+            GUILayout.Space(Mathf.Round(4f * uiScale));
             if (developer && !data.Completed) Developer();
             else
             {
                 for (int i=0;i<3;i++)
                 {
                     GUI.enabled = data.IsBossInRoster(i);
-                    if (Button(Campaign.Names[i] + (GUI.enabled ? ally && ally.Area == i ? "   /   Active" : "" : "   /   Locked")))
+                    if (DeveloperButton(Campaign.Names[i] + (GUI.enabled ? ally && ally.Area == i ? "   /   Active" : "" : "   /   Locked")))
                         game.Select(i);
                 }
                 GUI.enabled = true;
@@ -252,13 +262,14 @@ namespace MonsterConqueror.AI
                 {
                     GUILayout.BeginHorizontal();
                     foreach (Companion.Order command in System.Enum.GetValues(typeof(Companion.Order)))
-                        if (Button(command.ToString())) ally.Command = command;
+                        if (DeveloperButton(command.ToString())) ally.Command = command;
                     GUILayout.EndHorizontal();
-                    if (Button("Dismiss")) game.Select(-1);
+                    if (DeveloperButton("Dismiss")) game.Select(-1);
                 }
             }
             GUILayout.EndScrollView();
-            if (Button("Close")) Open = false;
+            GUILayout.Space(Mathf.Round(4f * uiScale));
+            if (DeveloperButton("Close")) Open = false;
             GUILayout.EndArea();
         }
         void DrawCompanyCards(Rect panelRect, Companion ally)
@@ -328,14 +339,35 @@ namespace MonsterConqueror.AI
             }
             if (ally)
             {
-                float controlsWidth = Mathf.Min(panelRect.width * .64f, 680f);
+                float buttonHeight = Mathf.Clamp(cardHeight * .16f, 40f, 72f);
+                if (companionButton == null)
+                    companionButton = new GUIStyle(GUI.skin.button)
+                    {
+                        alignment = TextAnchor.MiddleCenter,
+                        fontStyle = FontStyle.Bold,
+                        wordWrap = false
+                    };
+                companionButton.fontSize = Mathf.RoundToInt(Mathf.Clamp(buttonHeight * .36f, 14f, 22f));
+                float controlsWidth = Mathf.Min(totalWidth, 1040f);
                 Rect controls = new Rect(panelRect.center.x - controlsWidth * .5f,
-                    y + cardHeight + 6f, controlsWidth, panelRect.height * .12f);
+                    y + cardHeight + 16f, controlsWidth, buttonHeight + 8f);
                 GUILayout.BeginArea(controls);
                 GUILayout.BeginHorizontal();
                 foreach (Companion.Order command in System.Enum.GetValues(typeof(Companion.Order)))
-                    if (Button(command.ToString())) ally.Command = command;
-                if (Button("Dismiss")) game.Select(-1);
+                {
+                    if (GUILayout.Button(command.ToString(), companionButton,
+                            GUILayout.ExpandWidth(true), GUILayout.Height(buttonHeight)))
+                    {
+                        ally.Command = command;
+                        GameSounds.Play(Cue.Click);
+                    }
+                }
+                if (GUILayout.Button("Dismiss", companionButton,
+                        GUILayout.ExpandWidth(true), GUILayout.Height(buttonHeight)))
+                {
+                    game.Select(-1);
+                    GameSounds.Play(Cue.Click);
+                }
                 GUILayout.EndHorizontal();
                 GUILayout.EndArea();
             }
@@ -353,35 +385,53 @@ namespace MonsterConqueror.AI
             style.onActive.textColor = color;
             style.onFocused.textColor = color;
         }
-        void EnsureDeveloperStyles()
+        void EnsureDeveloperStyles(float scale)
         {
-            if (developerTitle != null) return;
-            developerTitle = new GUIStyle(GUI.skin.label)
+            if (developerTitle == null)
             {
-                alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = 16
-            };
-            SetTextColorForAllStates(developerTitle, new Color(.22f, .15f, .09f));
-            developerRowLabel = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold, fontSize = 14
-            };
-            SetTextColorForAllStates(developerRowLabel, new Color(.25f, .17f, .10f));
-            developerToolbar = new GUIStyle(GUI.skin.button)
-            {
-                alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, fontSize = 14
-            };
+                developerTitle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold
+                };
+                SetTextColorForAllStates(developerTitle, new Color(.22f, .15f, .09f));
+                developerRowLabel = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold
+                };
+                SetTextColorForAllStates(developerRowLabel, new Color(.25f, .17f, .10f));
+                developerToolbar = new GUIStyle(GUI.skin.button)
+                {
+                    alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
+                };
+                developerButton = new GUIStyle(GUI.skin.button)
+                {
+                    alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
+                };
+            }
+            developerTitle.fontSize = Mathf.RoundToInt(26f * scale);
+            developerRowLabel.fontSize = Mathf.RoundToInt(20f * scale);
+            developerToolbar.fontSize = Mathf.RoundToInt(19f * scale);
+            developerButton.fontSize = Mathf.RoundToInt(19f * scale);
+        }
+        bool DeveloperButton(string label)
+        {
+            if (!GUILayout.Button(label, developerButton,
+                    GUILayout.ExpandWidth(true), GUILayout.Height(developerRowHeight))) return false;
+            GameSounds.Play(Cue.Click);
+            return true;
         }
         void Row(string label, float value, float step, System.Action<float> change)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{label}     {value:0.##}", developerRowLabel, GUILayout.Width(220));
-            if (Button("-")) change(value - step);
-            if (Button("+")) change(value + step);
+            GUILayout.Label($"{label}     {value:0.##}", developerRowLabel,
+                GUILayout.Width(developerLabelWidth), GUILayout.Height(developerRowHeight));
+            if (DeveloperButton("-")) change(value - step);
+            if (DeveloperButton("+")) change(value + step);
             GUILayout.EndHorizontal();
         }
         void Developer()
         {
-            EnsureDeveloperStyles();
+            EnsureDeveloperStyles(developerScale);
             var xp = data.GetComponent<PlayerExperience>();
             var stats = data.GetComponent<PlayerRuntimeStats>();
             Row("Level",xp.Level,1,v => xp.SetProgress((int)v,xp.CurrentExperience));
@@ -401,22 +451,22 @@ namespace MonsterConqueror.AI
                     stats.SetAttributes((int)values[0], (int)values[1], (int)values[2], values[3], values[4], values[5]);
                 });
             }
-            area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" }, developerToolbar, GUILayout.Height(28));
+            area = GUILayout.Toolbar(area, new[] { "Love Bomb", "Goblin", "Fungi" }, developerToolbar, GUILayout.Height(developerRowHeight));
             Row("Threat / 45",data.GetThreat(area),5,v => data.AdjustThreat(area,(int)v-data.GetThreat(area)));
-            if (area != DeveloperProgressState.StartArea && Button(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
+            if (area != DeveloperProgressState.StartArea && DeveloperButton(data.IsZoneUnlocked(area) ? "Lock zone" : "Unlock zone"))
             {
                 data.SetZoneUnlocked(area,!data.IsZoneUnlocked(area));
                 game.Refresh();
             }
             var boss = game.Bosses[area];
-            if (boss && boss.isActiveAndEnabled && !boss.Defeated && Button("Defeat boss"))
+            if (boss && boss.isActiveAndEnabled && !boss.Defeated && DeveloperButton("Defeat boss"))
                 boss.GetComponent<CombatantHealth>().TakeDamage(2000000);
-            if (Button(data.IsBossRecruited(area) ? "Undo recruitment" : "Mark recruited"))
+            if (DeveloperButton(data.IsBossRecruited(area) ? "Undo recruitment" : "Mark recruited"))
             {
                 data.SetBossRecruited(area,!data.IsBossRecruited(area));
                 game.Refresh();
             }
-            if (Button(data.IsBossInRoster(area) ? "Remove from roster" : "Add to roster"))
+            if (DeveloperButton(data.IsBossInRoster(area) ? "Remove from roster" : "Add to roster"))
             {
                 data.SetBossInRoster(area,!data.IsBossInRoster(area));
                 game.Refresh();
