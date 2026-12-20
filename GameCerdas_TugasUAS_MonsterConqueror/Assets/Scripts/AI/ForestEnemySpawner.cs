@@ -49,6 +49,8 @@ namespace MonsterConqueror.AI
             int bossFungiCount = 0,
             GameObject guardianFungi = null,
             int guardianFungiCount = 0,
+            bool hasFungiArena = false,
+            Vector3 fungiArenaBossPosition = default,
             int seed = 0,
             GameObject[] goblinEnemyPrefabs = null,
             List<Vector3> loveBombVillageCells = null,
@@ -157,7 +159,7 @@ namespace MonsterConqueror.AI
             {
                 spawned += SpawnFungiMonsters(fungiCells, root.transform, smallFungi, smallFungiCount,
                     mediumFungi, mediumFungiCount, bossFungi, bossFungiCount, guardianFungi, guardianFungiCount, tileSize, roamRadius,
-                    perceptionRange, perceptionAngle, ground, seed);
+                    perceptionRange, perceptionAngle, ground, seed, hasFungiArena, fungiArenaBossPosition);
             }
 
             if (spawnGoblinBoss)
@@ -346,7 +348,8 @@ namespace MonsterConqueror.AI
         private static int SpawnFungiMonsters(List<Vector3> cells, Transform root,
             GameObject smallPrefab, int smallCount, GameObject mediumPrefab, int mediumCount,
             GameObject bossPrefab, int bossCount, GameObject guardianPrefab, int guardianCount, float tileSize, float roamRadius,
-            float perceptionRange, float perceptionAngle, Collider ground, int seed)
+            float perceptionRange, float perceptionAngle, Collider ground, int seed,
+            bool hasArenaPosition, Vector3 arenaPosition)
         {
             smallCount = smallPrefab != null ? Mathf.Max(0, smallCount) : 0;
             mediumCount = mediumPrefab != null ? Mathf.Max(0, mediumCount) : 0;
@@ -371,7 +374,18 @@ namespace MonsterConqueror.AI
             group.SetParent(root, false);
             int spawned = 0;
             // Place the boss first so the area can still get its signature encounter if space is tight.
-            spawned += SpawnVariant(shuffled, cellSet, occupied, group, bossPrefab, bossCount,
+            NavMeshHit arenaHit = default;
+            bool arenaBossPlaced = hasArenaPosition && bossPrefab != null && bossCount > 0 &&
+                NavMesh.SamplePosition(arenaPosition, out arenaHit, Mathf.Max(2f, tileSize * 3f), NavMesh.AllAreas);
+            if (arenaBossPlaced)
+            {
+                CreateEnemy("Fungi_Boss_1", group, arenaHit.position, arenaHit.position,
+                    7.5f, perceptionRange * 1.2f, perceptionAngle, bossPrefab, 4.2f, ground,
+                    520, 6, 20, 2.1f, 300, 1.25f, 2.15f);
+                occupied.Add(arenaHit.position);
+                spawned++;
+            }
+            spawned += SpawnVariant(shuffled, cellSet, occupied, group, bossPrefab, bossCount - (arenaBossPlaced ? 1 : 0),
                 tileSize, roamRadius, perceptionRange * 1.2f, perceptionAngle, ground,
                 "Fungi_Boss", 4.2f, 520, 6, 20, 2.1f, 300, 1.25f, 2.15f, 7.5f, random);
             spawned += SpawnVariant(shuffled, cellSet, occupied, group, guardianPrefab, guardianCount,

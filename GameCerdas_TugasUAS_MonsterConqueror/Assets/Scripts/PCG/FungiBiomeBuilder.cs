@@ -54,36 +54,43 @@ namespace MonsterConqueror.PCG
                 Place(biome.chieftainHouse, housePoint, Quaternion.Euler(0f, 45f, 0f), root, 1f);
             }
 
-            BuildVillageLandmarks(biome, village, heights, world, random, root);
+            BuildVillageLandmarks(biome, village, features, heights, world, random, root);
 
             PlaceVillagePerimeter(biome, village, features, heights, world, random, root);
             PlaceVillageLanterns(biome, village, heights, world, random, root);
         }
 
-        private static void BuildVillageLandmarks(FungiBiomeConfig biome, VillageData village, float[,] heights,
+        private static void BuildVillageLandmarks(FungiBiomeConfig biome, VillageData village, WorldFeatures features, float[,] heights,
             WorldConfig world, System.Random random, Transform parent)
         {
             Vector2Int center = village.center;
-            // A small mushroom-stone ring gives the village the same arena landmark role as LoveBomb.
+            // Keep the arena centre open for the boss. Existing public CC0 props mark its perimeter.
             if (biome.arenaPaving != null)
             {
-                for (int z = -2; z <= 2; z++)
-                for (int x = -2; x <= 2; x++)
+                for (int z = -3; z <= 3; z++)
+                for (int x = -3; x <= 3; x++)
                 {
-                    if (x * x + z * z > 6) continue;
+                    if (x * x + z * z > 12) continue;
                     Vector3 point = GridPoint(center.x + x, center.y + z, heights, world);
                     Place(biome.arenaPaving, point, Quaternion.Euler(0f, ((x + z) & 3) * 90f, 0f), parent,
                         Mathf.Max(0.7f, world.tileSize * 0.9f));
                 }
+
+                features.hasFungiArena = true;
+                features.fungiArenaBossPosition = GridPoint(center.x, center.y, heights, world) + Vector3.up * 0.05f;
             }
 
-            if (biome.fountain != null)
-                Place(biome.fountain, GridPoint(center.x, center.y, heights, world), Quaternion.identity, parent, 1.05f);
+            // CC0 crystal clusters form four visible fungal pylons around the open combat floor.
+            PlaceLandmark(biome.crystals, center + new Vector2Int(0, 5), heights, world, random, parent, 1.35f);
+            PlaceLandmark(biome.crystals, center + new Vector2Int(5, 0), heights, world, random, parent, 1.35f);
+            PlaceLandmark(biome.crystals, center + new Vector2Int(0, -5), heights, world, random, parent, 1.35f);
+            PlaceLandmark(biome.crystals, center + new Vector2Int(-5, 0), heights, world, random, parent, 1.35f);
 
-            PlaceLandmark(biome.crystals, center + new Vector2Int(4, 0), heights, world, random, parent, 1.05f);
-            PlaceLandmark(biome.crystals, center + new Vector2Int(-4, 0), heights, world, random, parent, 0.82f);
-            PlaceLandmark(biome.benches, center + new Vector2Int(0, 4), heights, world, random, parent, 0.9f);
-            PlaceLandmark(biome.benches, center + new Vector2Int(0, -4), heights, world, random, parent, 0.9f);
+            if (biome.fountain != null)
+                Place(biome.fountain, GridPoint(center.x + 7, center.y, heights, world), Quaternion.identity, parent, 0.9f);
+
+            PlaceLandmark(biome.benches, center + new Vector2Int(0, 7), heights, world, random, parent, 0.9f);
+            PlaceLandmark(biome.benches, center + new Vector2Int(0, -7), heights, world, random, parent, 0.9f);
 
             if (biome.sporeVfx != null)
             {

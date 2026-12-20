@@ -63,6 +63,8 @@ namespace MonsterConqueror.PCG
         public HashSet<Vector2Int> pathCells = new HashSet<Vector2Int>();
         public bool hasGoblinArena;
         public Vector3 goblinArenaBossPosition;
+        public bool hasFungiArena;
+        public Vector3 fungiArenaBossPosition;
         public bool goblinArenaSitePlaced;
         public Vector2Int goblinArenaCell;
         public RectInt goblinArenaFootprintTiles;

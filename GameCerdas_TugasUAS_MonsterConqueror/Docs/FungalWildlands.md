@@ -15,8 +15,10 @@ mesh kecil tidak memecah permukaan navigasi. Rumah, menara, batu besar, dan jamu
 collider sederhana.
 
 Desa fungi mengganti rumah kubus generik dengan enam posisi rumah yang sudah dihitung generator,
-satu rumah chieftain, perimeter akar, gerbang pada sisi jalan terdekat, dan lampion di luar arena
-tengah. Posko pada territory fungi memakai rumah jamur, menara, pagar akar tiga sisi, gerbang, dan
+satu rumah chieftain, perimeter akar, dan gerbang pada sisi jalan terdekat. Arena boss memakai lantai
+jamur di tengah desa, dengan empat pilar kristal bioluminesen CC0 di sekelilingnya. Titik tengah lantai
+dikosongkan dan menjadi titik spawn `FungiBoss_MyceliumWarden`; fountain dan bangku berada di luar
+lantai duel. Posko pada territory fungi memakai rumah jamur, menara, pagar akar tiga sisi, gerbang, dan
 props. Penempatan hutan memakai sel hutan dari generator, bukan posisi yang ditempel manual di
 scene. Semua objek tambahan berada di bawah `LevelRoot/Fungal_Wildlands`, sehingga ikut dibersihkan
 saat seed diganti.
@@ -35,6 +37,8 @@ Prefab ada di `Assets/Prefabs/Biomes/Fungi/`:
 - Bangunan: dua huts dan satu chieftain house.
 - Struktur: root fence, gate, watchtower, dan barrier.
 - Props: lantern, spore pod, crate, dan stump.
+- Arena boss: pilar dari model Alien Crystal Cluster CC0 oleh Mint, dan spring dari Rock Bubbling
+  Fountain CC0 oleh Mint. Sumber dan lisensi tercatat di `Assets/Art/Biomes/Fungi/External/ASSET_CREDITS.md`.
 
 Lima material bersama ada di `Assets/Art/Biomes/Fungi/Materials/`. Pengaturan warna, daftar prefab,
 densitas, jarak minimum, toleransi lereng, serta area target disimpan pada

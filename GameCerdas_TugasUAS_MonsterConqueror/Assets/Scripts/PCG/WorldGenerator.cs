@@ -429,7 +429,8 @@ namespace MonsterConqueror.PCG
                 generationRoutine = StartCoroutine(BakeNavMeshRoutine(genericForestSpawnPoints, loveBombSpawnPoints,
                     fungiSpawnPoints,
                     terrain.GetComponent<Collider>(), areaSpawnCandidates, villageSpawnPoints,
-                    goblinBossPrefab, goblinBossPosition));
+                    goblinBossPrefab, goblinBossPosition,
+                    features.hasFungiArena, features.fungiArenaBossPosition));
             }
 
             // Ambil snapshot peta setelah seluruh prefab (rumah, pohon, posko) selesai dibuat.
@@ -540,7 +541,8 @@ namespace MonsterConqueror.PCG
         private IEnumerator BakeNavMeshRoutine(List<Vector3> forestSpawnPoints, List<Vector3> loveBombSpawnPoints,
             List<Vector3> fungiSpawnPoints,
             Collider ground, List<AreaSpawnCandidate> areaSpawnCandidates, List<Vector3> villageSpawnPoints,
-            GameObject goblinBossPrefab, Vector3 goblinBossPosition)
+            GameObject goblinBossPrefab, Vector3 goblinBossPosition,
+            bool hasFungiArena, Vector3 fungiArenaBossPosition)
         {
             yield return null;
 
@@ -583,6 +585,8 @@ namespace MonsterConqueror.PCG
                     fungiBiome != null ? fungiBiome.bossEnemyCount : 0,
                     fungiBiome != null ? fungiBiome.guardianEnemy : null,
                     fungiBiome != null ? fungiBiome.guardianEnemyCount : 0,
+                    hasFungiArena,
+                    fungiArenaBossPosition,
                     currentSeed,
                     goblinBiome != null && goblinBiome.enabled ? goblinBiome.enemyPrefabs : null,
                     villageSpawnPoints,
