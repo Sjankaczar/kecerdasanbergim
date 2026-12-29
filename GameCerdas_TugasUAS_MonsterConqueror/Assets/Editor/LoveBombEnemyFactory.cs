@@ -62,7 +62,7 @@ public class LoveBombEnemyFactory
     {
         var config = AssetDatabase.LoadAssetAtPath<LoveBombBiomeConfig>("Assets/Resources/LoveBombBiomeConfig.asset");
         var tower = Object.Instantiate(config.watchtowerPrefab);
-        float top = tower.GetComponent<Renderer>().bounds.max.y - tower.transform.position.y;
+        float top = tower.GetComponent<LoveBombWatchtower>().Height;
         Object.DestroyImmediate(tower);
         foreach (var prefab in new[] {config.smallMonster,config.mediumMonster,config.guardian,config.queen})
         {

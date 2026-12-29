@@ -301,8 +301,7 @@ namespace MonsterConqueror.AI
             {
                 var random = new System.Random(seed ^ 0x10BE);
                 var tower = root.root.GetComponentInChildren<PCG.LoveBombWatchtower>();
-                float towerHeight = tower != null && tower.TryGetComponent(out MeshRenderer roof) && roof.bounds.size.y > 0f
-                    ? roof.bounds.max.y - tower.transform.position.y : 8.3f;
+                float towerHeight = tower != null ? tower.Height : 8.3f;
                 float queenHeight = towerHeight * 0.75f;
                 var arena = root.root.GetComponentInChildren<PCG.LoveBombCourt>();
                 if (biome.queen && biome.queenCount > 0 && arena &&

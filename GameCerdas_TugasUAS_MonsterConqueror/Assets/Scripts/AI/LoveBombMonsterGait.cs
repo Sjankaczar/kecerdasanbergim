@@ -27,6 +27,7 @@ namespace MonsterConqueror.AI
         private bool bothHands, prepared, posing;
         private int strikingSide;
         private readonly Transform[] gloves = new Transform[2];
+        private readonly Quaternion[] gloveOffsets = new Quaternion[2];
         private Vector3 gloveCenter;
         private float gloveScale;
         private Mesh body;
@@ -169,12 +170,23 @@ namespace MonsterConqueror.AI
         {
             if (legName != "Legs")
             {
-                // The two imported bomb models have feet but no arm geometry.
+                // FBX conversion can reverse left and right. Match the authored fists by position.
                 gloveCenter = visual.InverseTransformPoint(bounds.center);
                 gloveScale = bounds.size.y / Mathf.Abs(visual.lossyScale.y);
+                foreach (Transform child in visual)
+                {
+                    if (child.name != "Love Glove Kiri" && child.name != "Love Glove Kanan") continue;
+                    int index = child.localPosition.x < gloveCenter.x ? 0 : 1;
+                    gloves[index] = child;
+                    // The Blender mesh already includes the resting tilt.
+                    Quaternion rest = Quaternion.Euler(-10, 0, -(index * 2 - 1) * 12);
+                    gloveOffsets[index] = Quaternion.Inverse(rest) * child.localRotation;
+                }
                 for (int i=0; i<2; i++)
                 {
+                    if (gloves[i]) continue;
                     gloves[i] = CombatProps.Glove(visual, i*2-1);
+                    gloveOffsets[i] = Quaternion.identity;
                     gloves[i].localScale = Vector3.one * (.225f * gloveScale);
                 }
                 PoseHands(0,0);
@@ -220,7 +232,7 @@ namespace MonsterConqueror.AI
                     float bob = .023f*Mathf.Sin(Time.time*4+idlePhase+i*Mathf.PI);
                     gloves[i].localPosition = gloveCenter + gloveScale *
                         new Vector3(side*(.355f-.165f*amount),bob+.045f*amount,.14f+.46f*amount);
-                    gloves[i].localRotation = Quaternion.Euler(-10, -side*18*amount, -side*12);
+                    gloves[i].localRotation = Quaternion.Euler(-10, -side*18*amount, -side*12) * gloveOffsets[i];
                 }
                 else if (body)
                 {
