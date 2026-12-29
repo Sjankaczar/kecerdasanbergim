@@ -37,6 +37,10 @@ namespace MonsterConqueror.PCG
         public GameObject[] villageTents;
         public GameObject chieftainHouse;
         public GameObject[] outpostTents;
+        [Tooltip("Material visual untuk model Goblin Outpost.")]
+        public Material outpostMaterial;
+        [Tooltip("Skala model sumber agar sama dengan prefab Goblin Outpost.")]
+        [Min(0.1f)] public float outpostScaleMultiplier = 9.4538605f;
         [Tooltip("Jumlah rumah goblin yang disebar di wilayah goblin, dikelompokkan ke beberapa kawasan berpagar melingkar.")]
         [Range(6, 40)] public int villageHouseCount = 20;
 
@@ -63,6 +67,8 @@ namespace MonsterConqueror.PCG
 
         [Header("Placement")]
         [Min(0.1f)] public float buildingScaleMultiplier = 5f;
+        [Tooltip("Skala bangunan khusus rumah boss Goblin. Tangga rumah ini diarahkan ke jalan setapak.")]
+        [Min(0.1f)] public float chieftainHouseScaleMultiplier = 1.5f;
         [Range(0f, 0.35f)] public float scaleVariation = 0.1f;
 
         public void PlaceTrees(int[,] areas, WorldFeatures features, float[,] heights, WorldConfig world,

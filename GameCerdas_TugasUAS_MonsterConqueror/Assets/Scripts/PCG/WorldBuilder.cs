@@ -19,6 +19,7 @@ namespace MonsterConqueror.PCG
         private const int GoblinMinHousesPerCompound = 3;
         private const float GoblinCompoundHouseRadius = 5.0f;
         private const float GoblinCompoundFenceMargin = 0.65f;
+        private const float GoblinBossHouseStairYaw = 69.2f;
 
         public static void PlaceGoblinArenaSite(WorldFeatures features, int[,] areaMap, float[,] heightmap,
             WorldConfig config, GoblinBiomeConfig biome)
@@ -146,6 +147,7 @@ namespace MonsterConqueror.PCG
             {
                 GameObject villagesRoot = new GameObject("Villages");
                 villagesRoot.transform.SetParent(parent, false);
+                bool goblinChiefHouseSpawned = false;
 
                 for (int i = 0; i < features.villages.Count; i++)
                 {
@@ -187,6 +189,9 @@ namespace MonsterConqueror.PCG
                     int buildingCount = useGoblinTents ? goblinPositions.Count : v.buildingPositions.Count;
                     for (int b = 0; b < buildingCount; b++)
                     {
+                        // PlanGoblinVillageLayout reserves the first slot for the large boss house.
+                        bool useGoblinChiefHouse = useGoblinTents && b == 0 && !goblinChiefHouseSpawned &&
+                            goblinBiome.chieftainHouse != null && features.goblinBossHouseRadiusTiles > 0f;
                         Vector2Int bp = useGoblinTents ? goblinPositions[b] : v.buildingPositions[b];
                         float y = heightmap[bp.x, bp.y];
                         Vector3 worldPos = new Vector3(bp.x * tileSize, y, bp.y * tileSize);
@@ -198,8 +203,15 @@ namespace MonsterConqueror.PCG
                         }
                         else if (useGoblinTents)
                         {
-                            int variantIndex = (b + Mathf.Abs(config.seed)) % goblinBiome.villageTents.Length;
-                            villagePrefab = goblinBiome.villageTents[variantIndex] ?? buildingPrefab;
+                            if (useGoblinChiefHouse)
+                            {
+                                villagePrefab = goblinBiome.chieftainHouse;
+                            }
+                            else
+                            {
+                                int variantIndex = (b + Mathf.Abs(config.seed)) % goblinBiome.villageTents.Length;
+                                villagePrefab = goblinBiome.villageTents[variantIndex] ?? buildingPrefab;
+                            }
                         }
                         if (villagePrefab == null)
                             continue;
@@ -215,7 +227,10 @@ namespace MonsterConqueror.PCG
                                 if (towardRoad.sqrMagnitude > 0.0001f)
                                 {
                                     angle = Mathf.Atan2(towardRoad.x, towardRoad.y) * Mathf.Rad2Deg;
-                                    angle += Mathf.Lerp(-10f, 10f, (float)placementRandom.NextDouble());
+                                    if (useGoblinChiefHouse)
+                                        angle += 180f - GoblinBossHouseStairYaw;
+                                    else
+                                        angle += Mathf.Lerp(-10f, 10f, (float)placementRandom.NextDouble());
                                 }
                             }
                             else
@@ -226,6 +241,8 @@ namespace MonsterConqueror.PCG
                             }
                         }
                         Quaternion rot = Quaternion.Euler(0, angle, 0);
+                        if (useGoblinChiefHouse)
+                            rot *= Quaternion.Euler(-90f, 0f, 0f);
 
                         GameObject buildingObj = Object.Instantiate(villagePrefab, worldPos, rot, vGroup.transform);
                         if (useCottage)
@@ -236,21 +253,36 @@ namespace MonsterConqueror.PCG
                         else if (useGoblinTents)
                         {
                             float fitScale = Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
-                            float jitter = 1f + Mathf.Lerp(-goblinBiome.scaleVariation, goblinBiome.scaleVariation, (float)placementRandom.NextDouble());
-                            buildingObj.transform.localScale *= fitScale * jitter * goblinBiome.buildingScaleMultiplier;
-                            if (hasArena && OverlapsInXZ(GetRendererBounds(buildingObj), arenaBounds, 0.25f))
+                            float jitter = useGoblinChiefHouse
+                                ? 1f
+                                : 1f + Mathf.Lerp(-goblinBiome.scaleVariation, goblinBiome.scaleVariation, (float)placementRandom.NextDouble());
+                            float buildingScale = useGoblinChiefHouse
+                                ? goblinBiome.chieftainHouseScaleMultiplier
+                                : goblinBiome.buildingScaleMultiplier;
+                            buildingObj.transform.localScale *= fitScale * jitter * buildingScale;
+                            if (!useGoblinChiefHouse && hasArena && OverlapsInXZ(GetRendererBounds(buildingObj), arenaBounds, 0.25f))
                             {
                                 Object.DestroyImmediate(buildingObj);
                                 continue;
                             }
                             AddAutoBuildingCollider(buildingObj);
-                            buildingObj.name = $"{villagePrefab.name}_{b + 1}";
+                            if (useGoblinChiefHouse)
+                            {
+                                goblinChiefHouseSpawned = true;
+                                Debug.Log($"[WorldBuilder] Spawned Goblin boss house at grid ({bp.x}, {bp.y}), world {worldPos}.");
+                            }
+                            buildingObj.name = useGoblinChiefHouse
+                                ? "Goblin_Boss_House"
+                                : $"{villagePrefab.name}_{b + 1}";
                         }
                         else
                         {
                             buildingObj.name = $"Building_{b + 1}";
                         }
                     }
+
+                    if (useGoblinTents && !goblinChiefHouseSpawned && goblinBiome.chieftainHouse != null)
+                        Debug.LogWarning("[WorldBuilder] Goblin boss house was not spawned: no valid road-facing Goblin site was available.");
 
                     if (useGoblinTents && goblinPositions != null && goblinPositions.Count > 0)
                     {
@@ -303,7 +335,13 @@ namespace MonsterConqueror.PCG
                         GameObject postBuilding = Object.Instantiate(postPrefab, worldPos, postRot, opGroup.transform);
                         if (useGoblinOutpost)
                         {
-                            postBuilding.transform.localScale *= Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+                            postBuilding.transform.localScale *= goblinBiome.outpostScaleMultiplier *
+                                Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+                            if (goblinBiome.outpostMaterial != null)
+                            {
+                                foreach (Renderer renderer in postBuilding.GetComponentsInChildren<Renderer>(true))
+                                    renderer.sharedMaterial = goblinBiome.outpostMaterial;
+                            }
                             AddAutoBuildingCollider(postBuilding);
                             postBuilding.name = $"Goblin_Outpost_{postPrefab.name}";
                         }
@@ -354,6 +392,81 @@ namespace MonsterConqueror.PCG
             // ==========================================
             if (config.spawnBoundaryFence)
                 Canyon.Build(width, height, tileSize, heightmap, parent);
+
+            // Inspect the generated hierarchy, not just the prefab/config references. This
+            // distinguishes a failed spawn from an instantiated model with no visible meshes.
+            GoblinBossHouseSpawnAudit.Run(features, goblinBiome, parent);
+        }
+
+        private static bool FindGoblinBossHouseCell(VillageData village, WorldFeatures features,
+            WorldConfig config, int[,] areaMap, GoblinBiomeConfig goblinBiome, float tileSize,
+            out Vector2Int bestCell)
+        {
+            bestCell = default;
+            float fitScale = Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+            float houseScale = fitScale * Mathf.Max(0.1f, goblinBiome.chieftainHouseScaleMultiplier);
+            // Use the full scaled footprint, including the stairs, so the house cannot intrude
+            // into the path. Keep a small extra gap for renderer bounds and path edge variation.
+            float radius = Mathf.Max(1.25f, GetPrefabFootprintRadiusTiles(
+                goblinBiome.chieftainHouse, houseScale, tileSize, true));
+            float minRoadDistance = config.pathWidth * 0.5f + radius + 0.35f;
+            float maxRoadDistance = minRoadDistance + 2.0f;
+            float bestScore = float.MaxValue;
+            float fallbackScore = float.MaxValue;
+            Vector2Int fallbackCell = default;
+            bool found = false;
+            bool foundFallback = false;
+
+            for (int z = 2; z < areaMap.GetLength(1) - 2; z++)
+            {
+                for (int x = 2; x < areaMap.GetLength(0) - 2; x++)
+                {
+                    if (areaMap[x, z] != goblinBiome.territoryAreaId) continue;
+                    Vector2Int cell = new Vector2Int(x, z);
+                    float roadDistance = features.DistanceToNearestRoad(new Vector2(x, z));
+                    if (roadDistance < minRoadDistance) continue;
+                    if (!IsGoblinTerritoryCircleClear(new Vector2(x, z), radius, areaMap,
+                            goblinBiome.territoryAreaId) || IsTooCloseToGoblinCompounds(new Vector2(x, z),
+                            radius + GoblinCompoundFenceMargin, features.goblinFenceCompounds))
+                        continue;
+
+                    // Fallback keeps the stairs beside a path and avoids the arena/outpost,
+                    // even when the remaining checks for a regular village house fail.
+                    if (features.DistanceToGoblinArenaFootprint(x, z) >= radius + 2.0f)
+                    {
+                        bool clearOfOutposts = true;
+                        foreach (OutpostData outpost in features.outposts)
+                        {
+                            if (outpost.areaId == goblinBiome.territoryAreaId &&
+                                Vector2.Distance(cell, outpost.position) < config.outpostFenceRadius + radius + 1.8f)
+                            {
+                                clearOfOutposts = false;
+                                break;
+                            }
+                        }
+                        float fallbackCandidateScore = roadDistance + Vector2.Distance(cell, village.center) * 0.02f;
+                        if (clearOfOutposts && fallbackCandidateScore < fallbackScore)
+                        {
+                            fallbackScore = fallbackCandidateScore;
+                            fallbackCell = cell;
+                            foundFallback = true;
+                        }
+                    }
+
+                    if (roadDistance > maxRoadDistance ||
+                        !IsGoblinHouseSiteValid(cell, features, config, areaMap, goblinBiome.territoryAreaId, radius))
+                        continue;
+                    float score = roadDistance + Vector2.Distance(cell, village.center) * 0.02f;
+                    if (score >= bestScore) continue;
+                    bestScore = score;
+                    bestCell = cell;
+                    found = true;
+                }
+            }
+            if (found) return true;
+            if (!foundFallback) return false;
+            bestCell = fallbackCell;
+            return true;
         }
 
         private static bool PlaceGoblinArena(WorldFeatures features, float[,] heightmap, WorldConfig config,
@@ -630,6 +743,74 @@ namespace MonsterConqueror.PCG
             bool hasArena = goblinBiome.arenaPrefab != null && features.goblinArenaSitePlaced;
             features.goblinHouseCells = BuildGoblinVillagePositions(village, features, config, areaMap,
                 goblinBiome, tileSize, hasArena);
+
+            features.goblinBossHouseRadiusTiles = 0f;
+            if (goblinBiome.chieftainHouse == null || areaMap == null) return;
+
+            float fitScale = Mathf.Min(1f, tileSize * config.buildingMinDistance / 5.3f);
+            float bossScale = fitScale * Mathf.Max(0.1f, goblinBiome.chieftainHouseScaleMultiplier);
+            // Flatten enough ground for the full visible footprint of the scaled house.
+            float bossRadius = Mathf.Max(1.25f, GetPrefabFootprintRadiusTiles(
+                goblinBiome.chieftainHouse, bossScale, tileSize, true));
+            if (!FindGoblinBossHouseCell(village, features, config, areaMap, goblinBiome, tileSize,
+                    out Vector2Int bossHouseCell))
+            {
+                // If the strict site search fails, only use a fallback that still keeps the full
+                // house footprint clear of the road, arena, outposts, and biome edge.
+                float nearest = float.MaxValue;
+                bool foundSafeFallback = false;
+                float minRoadDistance = config.pathWidth * 0.5f + bossRadius + 0.35f;
+                for (int z = 0; z < areaMap.GetLength(1); z++)
+                for (int x = 0; x < areaMap.GetLength(0); x++)
+                {
+                    if (areaMap[x, z] != goblinBiome.territoryAreaId) continue;
+                    Vector2 grid = new Vector2(x, z);
+                    if (features.DistanceToNearestRoad(grid) < minRoadDistance ||
+                        !IsGoblinTerritoryCircleClear(grid, bossRadius + 0.3f, areaMap,
+                            goblinBiome.territoryAreaId) ||
+                        features.DistanceToGoblinArenaFootprint(x, z) < bossRadius + 2f)
+                        continue;
+
+                    bool clearOfOutposts = true;
+                    foreach (OutpostData outpost in features.outposts)
+                    {
+                        if (outpost.areaId == goblinBiome.territoryAreaId &&
+                            Vector2.Distance(grid, outpost.position) <
+                            config.outpostFenceRadius + bossRadius + 1.8f)
+                        {
+                            clearOfOutposts = false;
+                            break;
+                        }
+                    }
+                    if (!clearOfOutposts) continue;
+
+                    float distance = (grid - (Vector2)village.center).sqrMagnitude;
+                    if (distance >= nearest) continue;
+                    nearest = distance;
+                    bossHouseCell = new Vector2Int(x, z);
+                    foundSafeFallback = true;
+                }
+                if (!foundSafeFallback)
+                {
+                    Debug.LogWarning("[WorldBuilder] Goblin boss house was skipped because no site can keep its stairs and footprint clear of the path.");
+                    return;
+                }
+                Debug.LogWarning("[WorldBuilder] Strict Goblin boss site search failed; using the nearest road-safe Goblin territory cell.");
+            }
+
+            // The dedicated house cell must be first because the first village slot gets the chief house.
+            // Remove nearby tent slots so the larger house has room and remains visible.
+            List<Vector2Int> bossSafeHouses = new List<Vector2Int> { bossHouseCell };
+            float keepAway = bossRadius + features.goblinHouseRadiusTiles + 0.5f;
+            foreach (Vector2Int houseCell in features.goblinHouseCells)
+            {
+                if (houseCell == bossHouseCell || Vector2.Distance(houseCell, bossHouseCell) < keepAway)
+                    continue;
+                bossSafeHouses.Add(houseCell);
+            }
+            features.goblinHouseCells = bossSafeHouses;
+            features.goblinBossHouseRadiusTiles = bossRadius;
+            Debug.Log($"[WorldBuilder] Reserved large Goblin boss house site at grid ({bossHouseCell.x}, {bossHouseCell.y}), footprint radius {bossRadius:F1} tiles.");
         }
 
         private sealed class GoblinCompoundAnchor

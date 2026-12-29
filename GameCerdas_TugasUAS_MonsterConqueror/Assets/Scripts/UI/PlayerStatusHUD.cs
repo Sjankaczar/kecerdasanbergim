@@ -234,7 +234,7 @@ namespace MonsterConqueror.UI
             label.text = "STAMINA";
 
             staminaValue = AddText(group, "Value", 822f, 168f, TextAnchor.MiddleRight, 21);
-            staminaWarning = AddText(group, "LowStamina", 267f, 168f, TextAnchor.MiddleLeft, 22);
+            staminaWarning = AddText(group, "LowStamina", 450f, 168f, TextAnchor.MiddleLeft, 22);
             staminaWarning.text = "STAMINA TIDAK CUKUP";
             staminaWarning.color = new Color(1f,.78f,.35f);
             staminaWarning.enabled = false;

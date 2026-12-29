@@ -72,6 +72,7 @@ namespace MonsterConqueror.PCG
         public bool goblinArenaRampFootSet;
         public List<Vector2Int> goblinHouseCells = new List<Vector2Int>();
         public float goblinHouseRadiusTiles = 2.3f;
+        public float goblinBossHouseRadiusTiles;
         public List<GoblinFenceCompound> goblinFenceCompounds = new List<GoblinFenceCompound>();
 
         public bool IsInsideGoblinArenaFootprint(int x, int z) =>

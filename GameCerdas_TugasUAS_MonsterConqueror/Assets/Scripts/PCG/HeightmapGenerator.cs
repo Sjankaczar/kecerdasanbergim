@@ -162,7 +162,6 @@ namespace MonsterConqueror.PCG
                 return;
 
             float flatRadiusTiles = Mathf.Max(2f, features.goblinHouseRadiusTiles);
-            float blendRadiusTiles = flatRadiusTiles + 1.15f;
             int count = features.goblinHouseCells.Count;
             float[] targets = new float[count];
             for (int i = 0; i < count; i++)
@@ -174,7 +173,11 @@ namespace MonsterConqueror.PCG
             for (int i = 0; i < count; i++)
             {
                 Vector2Int cell = features.goblinHouseCells[i];
-                FlattenCircularPad(heightmap, new Vector2(cell.x, cell.y), flatRadiusTiles, blendRadiusTiles,
+                float housePadRadius = i == 0 && features.goblinBossHouseRadiusTiles > 0f
+                    ? features.goblinBossHouseRadiusTiles
+                    : flatRadiusTiles;
+                FlattenCircularPad(heightmap, new Vector2(cell.x, cell.y), housePadRadius,
+                    housePadRadius + 1.15f,
                     targets[i]);
             }
         }
