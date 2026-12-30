@@ -31,6 +31,7 @@ namespace MonsterConqueror.PCG
         public GameObject[] props;
 
         [Header("Village Landmarks")]
+        public GameObject bossArenaEnvironment;
         public GameObject arenaPaving;
         public GameObject fountain;
         public GameObject[] crystals;
