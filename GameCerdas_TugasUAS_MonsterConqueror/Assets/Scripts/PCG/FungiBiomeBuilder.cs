@@ -427,14 +427,18 @@ namespace MonsterConqueror.PCG
                     };
                     if (!ArenaMaterials.TryGetValue(resource, out Material mapped))
                     {
-                        Shader shader = Shader.Find("Universal Render Pipeline/Lit") ??
-                            Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
-                        if (shader == null)
+                        // Use the project's authored URP material as a template. Falling
+                        // back to the built-in Standard shader makes these runtime-created
+                        // materials render magenta in a URP project.
+                        Material template = Resources.Load<Material>("FungiArenaMaterials/" + resource);
+                        if (template == null)
+                            template = Resources.Load<Material>("FungiArenaMaterials/Arena Stone");
+                        if (template == null || template.shader == null || !template.shader.isSupported)
                         {
-                            Debug.LogError("Fungi arena: no supported shader was found for arena materials.");
+                            Debug.LogError("Fungi arena: no supported authored URP material was found for arena materials.");
                             continue;
                         }
-                        mapped = new Material(shader) { name = resource, color = color };
+                        mapped = new Material(template) { name = resource, color = color };
                         if (!string.IsNullOrEmpty(textureName))
                         {
                             Texture2D texture = Resources.Load<Texture2D>("FungiBossArena_Environment.fbm/" + textureName);
