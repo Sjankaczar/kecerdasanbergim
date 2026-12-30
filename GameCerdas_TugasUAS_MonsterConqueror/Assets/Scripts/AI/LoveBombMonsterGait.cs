@@ -19,6 +19,12 @@ namespace MonsterConqueror.AI
         private readonly Vector3[] soles = new Vector3[2];
         private readonly Vector3[] offsets = new Vector3[2];
         public string legName;
+        [SerializeField] private AnimationClip idleClip, walkClip, punchRightClip, punchLeftClip;
+        private float walkTime;
+        private AnimationClip currentClip;
+        private Transform[] parts;
+        private Pose[] previousPose;
+        private float blendTime;
         private Transform visual;
         private Vector3 restPosition;
         private Quaternion restRotation;
@@ -86,9 +92,19 @@ namespace MonsterConqueror.AI
             foreach (var renderer in GetComponentsInChildren<Renderer>())
                 bounds.Encapsulate(renderer.bounds);
             height = agent ? agent.height : bounds.size.y;
+            stride = Mathf.Min(height * 0.36f, 1.25f);
+            if (idleClip && walkClip && punchRightClip && punchLeftClip)
+            {
+                // Only animate the FBX children. Navigation and combat own the actor root.
+                parts = new Transform[visual.childCount];
+                previousPose = new Pose[parts.Length];
+                for (int i = 0; i < parts.Length; i++) parts[i] = visual.GetChild(i);
+                currentClip = idleClip;
+                idleClip.SampleAnimation(gameObject, 0);
+                return;
+            }
             ConfigureHands(bounds);
             baseY = bounds.min.y;
-            stride = Mathf.Min(height * 0.36f, 1.25f);
             lift = stride * 0.25f;
             center = visual.InverseTransformPoint(bounds.center).x;
             hipHeight = float.NegativeInfinity;
@@ -141,6 +157,11 @@ namespace MonsterConqueror.AI
         private void LateUpdate()
         {
             float speed = agent && agent.isOnNavMesh ? agent.velocity.magnitude : 0f;
+            if (parts != null)
+            {
+                PlayBakedPose(speed, Time.time, Time.deltaTime);
+                return;
+            }
             motion = Mathf.MoveTowards(motion, Mathf.Clamp01(speed / 0.65f), Time.deltaTime * 6f);
             phase = Mathf.Repeat(phase + speed * Time.deltaTime / (stride * 2f), 1f);
             float remaining = impact - Time.time;
@@ -164,6 +185,57 @@ namespace MonsterConqueror.AI
             }
             visual.position += Vector3.up * (bob * height);
             UpdateFeet();
+        }
+
+        private void PlayBakedPose(float speed, float now, float delta)
+        {
+            float untilHit = impact - now;
+            AnimationClip punch = strikingSide == 1 ? punchRightClip : punchLeftClip;
+            // Blender contact poses: 132 - 121 and 165 - 155, sampled at 24 fps.
+            float contact = (strikingSide == 1 ? 11f : 10f) / punch.frameRate;
+            bool attacking = untilHit >= contact - punch.length;
+            AnimationClip clip;
+            float time;
+            if (attacking)
+            {
+                clip = punch;
+                time = untilHit > 0 && windup > 0
+                    ? contact * Mathf.Clamp01(1f - untilHit / windup)
+                    : contact - untilHit;
+            }
+            else if (speed > 0.05f)
+            {
+                clip = walkClip;
+                // Match the original gait cadence at patrol and chase speeds.
+                float distance = Mathf.Max(0.01f, 2f * stride);
+                walkTime = Mathf.Repeat(walkTime + delta * speed * clip.length / distance, clip.length);
+                time = walkTime;
+            }
+            else
+            {
+                clip = idleClip;
+                time = Mathf.Repeat(now, clip.length);
+            }
+
+            if (currentClip != clip)
+            {
+                for (int i = 0; i < parts.Length; i++)
+                    previousPose[i] = new Pose(parts[i].localPosition, parts[i].localRotation);
+                currentClip = clip;
+                blendTime = 0.1f;
+            }
+            clip.SampleAnimation(gameObject, time);
+            blendTime = Mathf.Max(0, blendTime - delta);
+            if (attacking) blendTime = Mathf.Min(blendTime, Mathf.Max(0, untilHit));
+            if (blendTime <= 0) return;
+            float weight = blendTime / 0.1f;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                Transform part = parts[i];
+                part.SetLocalPositionAndRotation(
+                    Vector3.Lerp(part.localPosition, previousPose[i].position, weight),
+                    Quaternion.Slerp(part.localRotation, previousPose[i].rotation, weight));
+            }
         }
 
         private void ConfigureHands(Bounds bounds)

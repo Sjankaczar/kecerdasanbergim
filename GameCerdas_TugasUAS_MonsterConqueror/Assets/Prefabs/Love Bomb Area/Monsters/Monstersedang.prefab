@@ -80,3 +80,7 @@ MonoBehaviour:
   legName: Cylinder
   primaryEffect: {fileID: 0}
   secondaryEffect: {fileID: 0}
+  idleClip: {fileID: 7400000, guid: f029884d29c917c42a65333a979c594b, type: 2}
+  walkClip: {fileID: 7400000, guid: caa43d01e75c7164891ff747071847cf, type: 2}
+  punchRightClip: {fileID: 7400000, guid: c4bc632de196bf248b87beac8791cfe3, type: 2}
+  punchLeftClip: {fileID: 7400000, guid: 24b49e8eb6363c648a1897ecc6e08a29, type: 2}
