@@ -167,7 +167,10 @@ namespace MonsterConqueror.AI
                 nextAttack = Time.time + attackCooldown;
                 Vector3 face = target.position - transform.position; face.y = 0f;
                 if (face.sqrMagnitude > 0.01f) transform.forward = face.normalized;
-                float windup = animatorHasAttack ? Mathf.Max(.35f, damageNormalized * 2f) : .45f;
+                FungiEnemyAnimation fungiAnimation = GetComponent<FungiEnemyAnimation>();
+                float windup = fungiAnimation != null
+                    ? fungiAnimation.AttackWindup(distance)
+                    : animatorHasAttack ? Mathf.Max(.35f, damageNormalized * 2f) : .45f;
                 Strike(windup);
                 pendingHit = true;
                 pendingHealth = playerHealth;

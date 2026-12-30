@@ -522,8 +522,10 @@ namespace MonsterConqueror.AI
 
             health.Configure(resolvedHealth, resolvedDefense);
             enemy.AddComponent<MonsterConqueror.UI.EnemyHealthBar>().Configure(height);
-            enemy.AddComponent<EnemyCombatAI>().Configure(attackDamage, configuredReward, configuredCooldown,
-                height > 2.5f ? 2.6f : height > 1.4f ? 1.9f : 1.5f);
+            bool fungalPlant = area == 2 && prefab != null &&
+                (prefab.name.Contains("Capmauler") || prefab.name.Contains("CarnivorousPlant"));
+            float attackRange = fungalPlant ? 8.5f : height > 2.5f ? 2.6f : height > 1.4f ? 1.9f : 1.5f;
+            enemy.AddComponent<EnemyCombatAI>().Configure(attackDamage, configuredReward, configuredCooldown, attackRange);
             if (visual != null && visual.TryGetComponent(out LoveBombMonsterGait gait))
             {
                 agent.radius = Mathf.Clamp(height * 0.22f, 0.2f, 0.9f);
