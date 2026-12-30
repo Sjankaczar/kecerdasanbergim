@@ -87,8 +87,9 @@ namespace MonsterConqueror.PCG
 
         private void Awake()
         {
-            if (fungiBiome == null)
-                fungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
+            FungiBiomeConfig resourceFungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
+            if (resourceFungiBiome != null)
+                fungiBiome = resourceFungiBiome;
             if (loveBombBiome == null)
                 loveBombBiome = Resources.Load<LoveBombBiomeConfig>("LoveBombBiomeConfig");
             if (goblinBiome == null)
@@ -174,8 +175,9 @@ namespace MonsterConqueror.PCG
                 config = ScriptableObject.CreateInstance<WorldConfig>();
             }
 
-            if (fungiBiome == null)
-                fungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
+            FungiBiomeConfig resourceFungiBiome = Resources.Load<FungiBiomeConfig>("FungiBiomeConfig");
+            if (resourceFungiBiome != null)
+                fungiBiome = resourceFungiBiome;
             if (loveBombBiome == null)
                 loveBombBiome = Resources.Load<LoveBombBiomeConfig>("LoveBombBiomeConfig");
             if (goblinBiome == null)

@@ -55,6 +55,7 @@ MonoBehaviour:
   - {fileID: 7693619830268825681, guid: 0c86fd903abb36048876ee5cdac1e91f, type: 3}
   - {fileID: 3360492890820980911, guid: 347142c49fe85254bb517da2630462c6, type: 3}
   - {fileID: 6316677715541199032, guid: 8f4c1e791d29d08458096fe151571593, type: 3}
+  bossArenaEnvironment: {fileID: 7177601155641935475, guid: cd4df9f67e649e34c8902ce35e76f8cd, type: 3}
   arenaPaving: {fileID: 2671065731977856307, guid: c8e18861cfd18744ca99dc48ddde8ae5, type: 3}
   fountain: {fileID: 7987688911134035085, guid: 2cb73b35c51175b41b7d048c79149a25, type: 3}
   crystals:

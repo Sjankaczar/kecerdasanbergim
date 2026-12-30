@@ -6,6 +6,8 @@ namespace MonsterConqueror.PCG
     /// <summary>Populates one existing territory with reusable fungal biome prefabs.</summary>
     public static class FungiBiomeBuilder
     {
+        private static readonly Dictionary<string, Material> ArenaMaterials = new Dictionary<string, Material>();
+
         public static void Build(
             FungiBiomeConfig biome,
             int[,] areaMap,
@@ -17,6 +19,11 @@ namespace MonsterConqueror.PCG
         {
             if (biome == null || !biome.enabled || parent == null || areaMap == null || features == null)
                 return;
+
+            // Load the arena directly from Resources as a runtime-safe fallback if a
+            // scene's serialized biome reference predates the custom arena assignment.
+            if (biome.bossArenaEnvironment == null)
+                biome.bossArenaEnvironment = Resources.Load<GameObject>("FungiBossArena_Environment");
 
             System.Random random = new System.Random(seed ^ 0x5F3759DF);
             Transform root = new GameObject("Fungal_Wildlands").transform;
@@ -38,6 +45,9 @@ namespace MonsterConqueror.PCG
             for (int i = 0; i < village.buildingPositions.Count; i++)
             {
                 Vector2Int cell = village.buildingPositions[i];
+                if (biome.bossArenaEnvironment != null &&
+                    Vector2.Distance(cell, village.center) * world.tileSize < 12f)
+                    continue;
                 GameObject prefab = Pick(biome.villageHuts, random);
                 if (prefab == null) continue;
                 Vector3 point = GridPoint(cell.x, cell.y, heights, world);
@@ -45,7 +55,7 @@ namespace MonsterConqueror.PCG
                     Scale(random, biome, 0.88f, 1.08f));
             }
 
-            if (biome.chieftainHouse != null)
+            if (biome.bossArenaEnvironment == null && biome.chieftainHouse != null)
             {
                 Vector2Int houseCell = village.center + new Vector2Int(5, 5);
                 houseCell.x = Mathf.Clamp(houseCell.x, 2, heights.GetLength(0) - 3);
@@ -56,14 +66,31 @@ namespace MonsterConqueror.PCG
 
             BuildVillageLandmarks(biome, village, features, heights, world, random, root);
 
-            PlaceVillagePerimeter(biome, village, features, heights, world, random, root);
-            PlaceVillageLanterns(biome, village, heights, world, random, root);
+            if (biome.bossArenaEnvironment == null)
+            {
+                PlaceVillagePerimeter(biome, village, features, heights, world, random, root);
+                PlaceVillageLanterns(biome, village, heights, world, random, root);
+            }
         }
 
         private static void BuildVillageLandmarks(FungiBiomeConfig biome, VillageData village, WorldFeatures features, float[,] heights,
             WorldConfig world, System.Random random, Transform parent)
         {
             Vector2Int center = village.center;
+            if (biome.bossArenaEnvironment != null)
+            {
+                Vector3 arenaPoint = GridPoint(center.x, center.y, heights, world);
+                GameObject arena = Place(biome.bossArenaEnvironment, arenaPoint, Quaternion.identity, parent, 1f);
+                if (arena != null)
+                {
+                    arena.name = "Fungi_Boss_Arena_Environment";
+                    ApplyArenaMaterialsAndColliders(arena);
+                }
+                features.hasFungiArena = true;
+                features.fungiArenaBossPosition = arenaPoint + Vector3.up * 0.1f;
+                return;
+            }
+
             // Keep the arena centre open for the boss. Existing public CC0 props mark its perimeter.
             if (biome.arenaPaving != null)
             {
@@ -363,6 +390,85 @@ namespace MonsterConqueror.PCG
             GameObject instance = Object.Instantiate(prefab, position, rotation, parent);
             instance.transform.localScale *= scale;
             return instance;
+        }
+
+        private static void ApplyArenaMaterialsAndColliders(GameObject arena)
+        {
+            Renderer[] renderers = arena.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer renderer in renderers)
+            {
+                Material[] current = renderer.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < current.Length; i++)
+                {
+                    string objectName = renderer.gameObject.name;
+                    string sourceMaterial = current[i] != null ? current[i].name.Replace(" (Instance)", "") : "";
+                    (string resource, Color color, string textureName) = objectName switch
+                    {
+                        string n when n.Contains("moss ground") => ("Arena Moss", new Color(0.34f, 0.46f, 0.26f), null),
+                        string n when n.Contains("Spore crystal") => ("Arena Crystal", Color.white, "diffuse_003"),
+                        string n when n.Contains("Spore spring") => ("Arena Spore Spring", Color.white, "diffuse_004"),
+                        string n when n.Contains("Citadel house") => ("Arena Architecture", Color.white, "diffuse_002"),
+                        string n when n.Contains("Cartoon cap") => ("Arena Cartoon Cap", Color.white, "diffuse"),
+                        string n when n.Contains("Crimson toadstool") => ("Arena Crimson Toadstool", Color.white, "diffuse_001"),
+                        string n when n.Contains("architecture") => ("Arena Architecture Detail", Color.white, "texture_pbr_20260108"),
+                        _ => sourceMaterial switch
+                        {
+                            "Fungi biome | layered moss" => ("Arena Moss", new Color(0.34f, 0.46f, 0.26f), null),
+                            "Material_0.002" => ("Arena Stone", Color.white, "diffuse_002"),
+                            "Material_0.003" => ("Arena Crystal", Color.white, "diffuse_003"),
+                            "Material_0.004" => ("Arena Spore Spring", Color.white, "diffuse_004"),
+                            "Material" => ("Arena Architecture", Color.white, "texture_pbr_20260108"),
+                            "Material_0" => ("Arena Cartoon Cap", Color.white, "diffuse"),
+                            "Material_0.001" => ("Arena Crimson Toadstool", Color.white, "diffuse_001"),
+                            "Material.001" => ("Arena Architecture Detail", Color.white, "texture_pbr_20260108"),
+                            _ => ("Arena Stone", new Color(0.58f, 0.46f, 0.37f), null)
+                        }
+                    };
+                    if (!ArenaMaterials.TryGetValue(resource, out Material mapped))
+                    {
+                        Shader shader = Shader.Find("Universal Render Pipeline/Lit") ??
+                            Shader.Find("Standard") ?? Shader.Find("Legacy Shaders/Diffuse");
+                        if (shader == null)
+                        {
+                            Debug.LogError("Fungi arena: no supported shader was found for arena materials.");
+                            continue;
+                        }
+                        mapped = new Material(shader) { name = resource, color = color };
+                        if (!string.IsNullOrEmpty(textureName))
+                        {
+                            Texture2D texture = Resources.Load<Texture2D>("FungiBossArena_Environment.fbm/" + textureName);
+                            if (texture != null)
+                            {
+                                mapped.SetTexture("_BaseMap", texture);
+                                mapped.SetTexture("_MainTex", texture);
+                                mapped.color = Color.white;
+                            }
+                        }
+                        ArenaMaterials.Add(resource, mapped);
+                    }
+                    current[i] = mapped;
+                    changed = true;
+                }
+                if (changed) renderer.materials = current;
+            }
+
+            // Several FBX props are authored around a centered origin, so their mesh
+            // bounds extend below the soil plane. Lift each arena mesh to ground contact.
+            float groundY = arena.transform.position.y - 0.055f;
+            foreach (Renderer renderer in renderers)
+            {
+                float lift = groundY - renderer.bounds.min.y;
+                if (lift > 0.025f)
+                    renderer.transform.position += Vector3.up * lift;
+            }
+            MeshFilter[] meshes = arena.GetComponentsInChildren<MeshFilter>(true);
+            foreach (MeshFilter meshFilter in meshes)
+            {
+                if (meshFilter.sharedMesh == null || meshFilter.GetComponent<MeshCollider>() != null) continue;
+                MeshCollider collider = meshFilter.gameObject.AddComponent<MeshCollider>();
+                collider.sharedMesh = meshFilter.sharedMesh;
+            }
         }
     }
 }
